@@ -1,0 +1,70 @@
+/* ModelBus 后台页面布局：等高对齐 + 可滚动 + 移动端单列 */
+.modelbus-page {
+  height: var(--art-full-height, calc(100vh - 100px));
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  box-sizing: border-box;
+
+  /* 直接子元素（警告条 alert / 图表行 / 大卡）禁止被 flex 压缩，避免"挤扁"，整页统一滚动 */
+  > * { flex-shrink: 0; }
+  /* 页面顶部提示条（el-alert / el-message）内容不被裁 */
+  > .el-alert { overflow: visible; height: auto; min-height: 0; }
+  > .el-alert .el-alert__content { overflow: visible; }
+
+  .el-row {
+    flex-shrink: 0;
+    align-items: stretch;
+    /* gutter=16 只产生列间距；换行后行间距为 0，用 row-gap 补齐，桌面/移动一致 */
+    row-gap: 16px;
+    > .el-col { display: flex; flex-direction: column; }
+  }
+
+  /* 页面独占整行的大卡（如"总览"卡）：自然展开，内容不被裁，整页滚动 */
+  > .art-table-card {
+    flex: 0 0 auto !important;
+    height: auto !important;
+  }
+  > .art-table-card > .el-card__body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* 同行卡片：stretch 等高取最高者，body 不裁内容（图表固定高，等高只会留白不会裁） */
+  .el-row > .el-col > .el-card,
+  .el-row > .el-col > .art-table-card {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+  .el-row > .el-col > .el-card > .el-card__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .el-card__body { min-height: 0; overflow: visible; }
+
+  /* 统计卡/进度卡（h-32 固定 128px）：改为 min-height，长描述自然撑高不挤压换行 */
+  .el-row > .el-col > .art-card.h-32 {
+    height: auto !important;
+    min-height: 128px;
+  }
+
+  /* 时间线/数据列表艺术卡（无固定高度 h-32）同行等高 */
+  .el-row > .el-col > .art-card:not(.h-32) {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+  }
+
+  @media (max-width: 768px) {
+    height: auto; overflow: visible; padding-right: 0;
+    .el-row > .el-col { flex: 0 0 100% !important; max-width: 100% !important; width: 100% !important; }
+    .el-row > .el-col > .el-card, .el-row > .el-col > .art-card { height: auto; }
+  }
+}
