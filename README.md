@@ -91,16 +91,6 @@ Qoder → 统一命名与分组 → 同步报告」五段跑，逐段顺序与�
 日常刷新、限速与回退见
 [docs/MAINTENANCE.md](docs/MAINTENANCE.md)。
 
-## 可视化后台
-
-控制台是**独立进程**，不塞进网关：`pwsh tools/console/start-console.ps1` 起在
-`127.0.0.1:7872`（`-Port` 换端口、`-Check` 只自检不监听、`-Detach` 隐藏窗口并把输出落到 `.work/`）。
-
-它只读汇总 13 个数据源（TTL 缓存 + 流式尾读 + 脱敏），17 条路由里唯一的写面是
-`POST /api/actions/reload`，只转发 zgate 的 `POST /admin/reload` —— **不启停 zgate**。
-页面清单、字段来源与验收口径见 [docs/CONSOLE.md](docs/CONSOLE.md)，启动器与产物见
-[docs/TOOLS.md](docs/TOOLS.md)。
-
 ## 文档
 
 除了上面的使用流程，深挖细节直接翻 [docs/README.md](docs/README.md)（23 篇正文按

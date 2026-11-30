@@ -4159,3 +4159,13 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 未做：未改任何被跟踪文件；本机无 cgo，`-race` 不可用，崩溃用运行时 fatal error 复现替代；CRLF 分帧等 6 项标疑似。
 - 待定：上述两处补丁是否应用进真实仓（生效需受控重启 zgate，按 §6 不自动重启）。
 
+
+### 2026-11-30 移除可视化后台（非核心，纯状态观察面板）
+- 用户令："删掉 modelbus 的可视化后台代码与相关记忆与文档；就是观察状态的后台，不是核心"。
+- 取证：3 路只读子代理（代码/文档/记忆）分片定位；7872 端口无 LISTEN；tools/console 为普通目录非联接。
+- 删除：tools/console/ 整目录 10 文件（server.py/sources.py/actions.py/start-console.ps1/static 6 件含 vendor）；docs/CONSOLE.md 整篇（约 406 行）。
+- 保留：zgate /health 原生健康检查、admin 管理面（routes/stats/metrics/logs/pprof/reload）是网关核心 API 非 UI，未动。
+- 活文档清理：README.md、docs/README.md 索引、docs/TOOLS.md、docs/MAINTENANCE.md 触发表与维护记录、evidence/topic-routing-runtime.md 活链，共 9 处删行/改写。
+- 记忆清理：删 archived Document afa7d183 + 从 index.json 移除条目（436→435）；改写 检索闸门-全搜后自写-评判.md、modelbus-zgate-0-8-0-2f82466f.md 局部引用；删技能 modelbus-ops/references/console-design.md 并改 SKILL.md 四处 + DOCUMENTS-ROUTING.md:96。
+- 门面保留：CHANGELOG/release-notes 0.7/0.8/archive/PITFALLS §51-52 为历史流水，非死链，保留不改。
+- 验证：check-docs.py exit 0（61 篇全通）、check-memory-hygiene.mjs exit 0、check-skill-hygiene.mjs exit 0、sync-doc-index.mjs --dry-run exit 0（fixed=0 clean=435 missing=0）；活文档可视化后台关键字零残留。

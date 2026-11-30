@@ -17,7 +17,7 @@
 | 新 Gemini 直连 provider 与旧 `cp:gemini` 无继承关系 | agent-mainline-merge.md |
 | retryPolicy：三条 llm-pi-ai route 可写 `retryPolicy`；`RATE_LIMIT` 应移出可重试集合、`maxRetries` 由 5 降到 0/1；429 自动切模型**没有配置开关**（写在 `tools/dsh_sync.py` 的生成逻辑里） | agent-dsh-retry.md（正本 [docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md)） |
 
-## 2. 端点面与控制台（正本 [docs/CONSOLE.md](../docs/CONSOLE.md)）
+## 2. 端点面与控制台（控制台已于 2026-11-30 移除，以下为历史证据）
 
 | 结论 | 原证据 |
 |---|---|
