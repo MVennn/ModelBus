@@ -259,6 +259,10 @@ def check_lineendings(results: list) -> None:
     for ext in ("cmd", "bat", "vbs"):
         for p in sorted(glob.glob(os.path.join(LIFECYCLE, "*." + ext))):
             specs.append((p, False, ext.upper() + " 无 BOM + LF"))
+    for p in sorted(glob.glob(os.path.join(ROOT, "*.ps1"))):
+        specs.append((p, True, "仓根 PS1 必须 UTF-8 BOM + LF（计划任务走 powershell.exe 5.1，无 BOM 按 GBK 解码中文注释即解析失败）"))
+    for p in sorted(glob.glob(os.path.join(ROOT, "tools", "*.ps1"))):
+        specs.append((p, True, "tools 顶层 PS1 必须 UTF-8 BOM + LF"))
     hook = os.path.join(ROOT, ".githooks", "pre-commit")
     if os.path.isfile(hook):
         specs.append((hook, False, "pre-commit(sh) 无 BOM + LF"))

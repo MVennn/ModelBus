@@ -1,4 +1,4 @@
-<#
+﻿<#
   rename-to-modelbus.ps1 - one-shot project rename: ZcodeAIModels -> ModelBus
 
   Order (risky window kept short):
