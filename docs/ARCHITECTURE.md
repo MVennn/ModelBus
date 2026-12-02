@@ -113,7 +113,7 @@ ZCode ──▶ 127.0.0.1:7871  zgate (Go, ~20 MB)
 - **单飞（single-flight）拉起**：同一通道并发首请求只触发一次启动，其余请求排队等
   健康检查就绪（`zgate.json` 的 `startTimeoutSeconds`：WB 30 s / Qoder 40 s，源码缺省 25 s，超时返回 503 而不是挂死）。
 - **崩溃重启**：带指数退避（1s → 2s → 4s → … → 60s，见 `internal/supervisor/supervisor.go`）；
-  `failCount` 只喂给退避计算；`/health` 七段 upstream 各带 `base` / `key` / `child` / `state` / `last_error`（本地 child 取 `sup.States()`，远程由 key 推 `up` / `no_key`），`children` 段是 `sup.States()` 原样（含 `state` / `pid` / `idle_s` / `last_error`）。
+  `failCount` 只喂给退避计算；`/health` 六段 upstream 各带 `base` / `key` / `child` / `state` / `last_error`（本地 child 取 `sup.States()`，远程由 key 推 `up` / `no_key`），`children` 段是 `sup.States()` 原样（含 `state` / `pid` / `idle_s` / `last_error`）。
 
 ### 3.3 子进程回收策略（三档，可配置）
 
@@ -172,7 +172,7 @@ supervisor ~400 行、windows ~150 行，合计 **~1500 行 Go**，加测试 ~20
 
 | 端点 | 方法 | 作用 | 门槛 |
 | --- | --- | --- | --- |
-| `/health` | GET | 健康快照：七段 upstream + `children` + `alias`（含 `revision`）+ `cooling` + `uptime_s` + `version` + `draining` + `stats` + `race` + `early` + `chain` + `guard` + `hops` | 无 |
+| `/health` | GET | 健康快照：六段 upstream（OC / WB / QD / QW / GM / HJ）+ `children` + `alias`（含 `revision`）+ `cooling` + `uptime_s` + `version` + `draining` + `stats` + `race` + `early` + `chain` + `guard` + `hops` | 无 |
 | `/models`、`/v1/models` | GET | alias 聚合目录，`?scope=canonical\|legacy\|all`（缺省 canonical）；`/v1` 前缀剥掉后落同一 handler；带 `ETag`（`"zgate-<alias rev>-<scope>"`），`If-None-Match` 命中回 304 且无 body | 无 |
 | `/metrics` | GET | Prometheus 文本（0.0.4）：`zgate_requests_total` / `zgate_request_duration_seconds` 直方图 / `zgate_hop_total` / `zgate_alias_models` / `zgate_alias_revision` / `zgate_child_up` / `zgate_draining` | 回环 + 同源 |
 | `/admin/reload` | POST | 热加载 `zgate.json` 的策略 / 空闲窗口 / 上游 `base` 与 key；监听地址、新增子进程、alias map 路径仍需重启 | 管理面三道 |
