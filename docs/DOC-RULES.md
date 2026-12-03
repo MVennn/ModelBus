@@ -16,13 +16,14 @@ docs/ 分四类（索引见 [README.md](README.md)）：
 
 | 类别 | 收什么 | 现有成员 |
 |---|---|---|
-| 模型与 Provider | 有哪些 provider、模型归哪组、走什么协议、参数怎么写 | MODEL-PROVIDERS、MODEL-QUICK-REF、archive/OPENCODE-GO-ANALYSIS |
-| 流程与规范 | 怎么写文档、怎么维护、版本怎么晋升、凭据放在哪、工具清单怎么记、发版说明 | DOC-RULES、MAINTENANCE、TOOLS、VERSIONING、SECRETS、ZGATE-LIFECYCLE、release-notes/README |
+| 模型与 Provider | 有哪些 provider、模型归哪组、走什么协议、参数怎么写 | MODEL-PROVIDERS、MODEL-QUICK-REF、MODEL-ALIAS、MODEL-VISIBILITY、QODER、QWEN、archive/OPENCODE-GO-ANALYSIS |
+| 流程与规范 | 怎么写文档、怎么维护、版本怎么晋升、凭据放在哪、工具清单怎么记、发版说明 | DOC-RULES、MAINTENANCE、TOOLS、VERSIONING、SECRETS、ARCHITECTURE、DSH-FIRST、MODEL-STREAM、ROUTING-POLICY、ZGATE-LIFECYCLE、release-notes/README |
 | 排错与踩坑 | 出问题了怎么查、为什么会这样 | PITFALLS、TROUBLESHOOTING |
-| 参考资料 | 面向使用者的 Release 说明、证据快照、许可证、外部榜单、上游调研 | release-notes/、根 README / AGENTS / CHANGELOG / NOTICE / PROGRESS / LICENSE、evidence/、BENCHMARKS、UPSTREAM、third-party/ |
+| 参考资料 | 面向使用者的 Release 说明、证据快照、许可证、外部榜单、上游调研 | release-notes/、根 README / AGENTS / CHANGELOG / NOTICE / PROGRESS / LICENSE、evidence/、BENCHMARKS、UPSTREAM、CAPABILITY-AUDIT、REVIEW-2026-11-10、ZEN-FREE-INTEGRATION-PLAN、third-party/ |
 
 每篇文档开头必须有一个 **「一句话」引言块**（`> **一句话**：…` 或一行定位语）：新文档没有它不算写完，
 且要能独立成立 —— 读者只看这三行就该知道这篇能不能解决他的问题。判据、例外与反例见公共正本 §2。
+例外：`release-notes/` 版本说明与 `reports/` 快照免引言块（一次事实记录的清单，标题加日期已自解释），其余一律照办。
 
 ### 文件命名：**全大写 + 连字符**
 
