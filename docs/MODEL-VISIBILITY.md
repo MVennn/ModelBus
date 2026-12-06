@@ -159,7 +159,7 @@ OC（OpenCode Go）订阅暂停续费。最初按主渠道 `OC` 藏了 18 个纯
 python tools/model_visibility.py hide --channel OC --reason "OC 订阅暂停续费（2026-11-17），先藏起来不删"
 ```
 
-结果：DSH 投影从 3 组 29 个型号降到 3 组 11 个（主力 2 / 免费 2 / 省钱 7），`DeepSeek-4.1-Flash-OC` 一并消失。
+结果（2026-11-18 快照）：DSH 投影从 3 组 29 个型号降到 3 组 11 个（主力 2 / 免费 2 / 省钱 7）；2026-12-06 现读为 9 个别名 / providerModelRules 9 条，与本快照不同，以现读为准，`DeepSeek-4.1-Flash-OC` 一并消失。
 保留的都是主渠道为 WB / QD 的型号：`DeepSeek-4.1-Flash`（WB→QW）、
 `HY4-Flash-Free`（WB）、`HY4` / `GLM-5.3-Flash` / `MiniMax-M3.1-Flash` / `HY4-Flash` / `Space-Bunny`（WB）、
 `Qwen-3.8-Max` / `Qwen-3.8-Flash`（QD）。

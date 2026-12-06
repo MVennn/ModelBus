@@ -23,7 +23,7 @@ qoder2api-hub（Python，`qoder_proxy.py`）。把它们"合进一个进程"等�
 
 真正冗余的是**我们自己叠在上面的两层**：
 
-| 层 | 现在是什么 | 内存 | 能不能合 |
+| 层 | 迁移前的实现（2026-12-06 现读：前两行文件均已不存在） | 内存 | 能不能合 |
 |---|---|---|---|
 | 入口路由 | `tools/unified-router.js`（Node） | 71.5 MB | ✅ 可以并入一个 Go 二进制 |
 | 生命周期守护 | `workbuddy/zcode_gateway_watch.ps1`（PowerShell，常驻） | 124.2 MB | ✅ 必须换掉，PowerShell 常驻太贵 |

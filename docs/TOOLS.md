@@ -22,6 +22,8 @@
 
 ## 1. 工具清单
 
+> 2026-12-06 补记：`tools/` 下另有 `check-docs.py`、`check-secrets.py`（文档与密钥门禁）、`effort_probe.py`、`model_score.py`（探测/评分）未列入下表。
+
 | 脚本 | 作用 | 输出产物 | 长期 |
 |---|---|---|---|
 | `providers/opencode-go/ops/go_model_sync.py` | 四源并集检测 Go 套餐新模型 → 三协议探测 → 按成本档 + 备用档分组 → 写 `provider_config.json`（`--reclassify-only` 只搬备用档；统一模式下三个 chat 组（主力 / 免费 / 省钱）指向统一路由）。已配置模型**跑不通即清**（400/402/404/410/5xx 移除，仅豁免 401/429），复通后自动加回；**探测遇到「地区受限」标记（403 + `RegionError` / `unsupported_country_region_territory` 等）会先经机场 `AIRPORT_PROXY` 复测一次**，机场也不通才移除（`GO_AIRPORT_PROXY` 可改地址、空值关闭），见 [PITFALLS.md](PITFALLS.md) §35。已配置的 `W/…`、`O/…`、`Q/…` 显示名会先按 `model-alias-map.json` 还原成上游裸 id 再体检，WorkBuddy/Qoder 渠道跳过，不会拿显示名去 Go 上游探测 | 报告 `go-model-sync-<时间戳>.md`；备份 `provider_config.json.bak-gosync-<时间戳>` | ✅ 长期 |

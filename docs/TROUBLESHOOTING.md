@@ -236,8 +236,8 @@ for f in [p]+b:
 
 ```bash
 # Windows
-netstat -ano | grep 8787
-tasklist | grep <PID>
+netstat -ano | findstr 8787
+tasklist | findstr <PID>
 
 # Git Bash / 通用
 lsof -i :8787

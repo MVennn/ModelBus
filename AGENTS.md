@@ -67,8 +67,7 @@
 
 **仓库根有 `.codegraph/` 就优先用它查符号与调用路径；没有就退回普通检索（Grep / Read / glob）。**
 
-- 判断依据：仓库根存在 `.codegraph/` 目录才算已索引。当前索引**存在但可能陈旧**
-  （`.codegraph/` 被 `.gitignore` 排除，不随仓库分发）。
+- 判断依据：仓库根存在 `.codegraph/` 目录才算已索引。**本仓 2026-12-06 实测没有 `.codegraph/` 目录**（`existsSync=false`），一律直接用 grep / glob / read；要索引先由人执行 `codegraph init`。
 - 每会话先跑一次 `codegraph_status` 看健康度；**会话内不自行 `codegraph init`**（索引是否重建由人决定），
   只有报 **stale** 才跑 `codegraph_sync`；索引缺失时用普通检索继续干活并提示人执行 `codegraph init`。
 - 有索引时定向查用 `codegraph_explore` / `codegraph_callers` / `codegraph_callees` / `codegraph_node`；
@@ -103,5 +102,5 @@
 
 ## 6. zgate 换版硬规则
 
-- **改完 `gateways/zgate/` 下的 Go 代码后，agent 自动执行 `tools/zgate-lifecycle/restart-zgate.cmd` 完成编译候选 + 受控换版，不再要求用户手动重启**；换 Go 代码必须换二进制。`POST /admin/reload` 热加载 `zgate.json` 的策略 / 空闲 / 窗口 / 上游 base / 凭据（`keys.Load` 六通道 + `ApplyConfig(children)` + `aliases.Reload()`，`router.go:963-986`）；监听地址 / 新增子进程 / alias map 路径仍需换版重启。
+- **改完 `gateways/zgate/` 下的 Go 代码后，agent 自动执行 `tools/zgate-lifecycle/restart-zgate.cmd` 完成编译候选 + 受控换版，不再要求用户手动重启**；换 Go 代码必须换二进制。`POST /admin/reload` 热加载 `zgate.json` 的策略 / 空闲 / 窗口 / 上游 base / 凭据（`keys.Load` 六通道 + `ApplyConfig(children)` + `aliases.Reload()`，`router.go:742`（`/admin/reload` 路由）与 `router.go:2297-2340`（`reload` 实现））；监听地址 / 新增子进程 / alias map 路径仍需换版重启。
 - **严禁在会话里用 `Start-Process` / `cmd /c` 直接拉起 zgate** —— 它们落在 CMD/DSH 会话的 Job Object 里，会话结束整棵进程树被回收；拉起只走计划任务 `\ModelBus-zgate-watchdog` 父链（2026-11-11 起合并为单任务，登录即拉起（LogonTrigger）+ 每分钟兜底（PT1M））。机制与换版流程见 [docs/ZGATE-LIFECYCLE.md](docs/ZGATE-LIFECYCLE.md)。
