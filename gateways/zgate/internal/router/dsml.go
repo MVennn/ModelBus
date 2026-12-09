@@ -113,8 +113,13 @@ func (f *dsmlFilter) finish(w io.Writer, flusher http.Flusher) {
 			"finish_reason": "error",
 		}},
 		"error": map[string]any{
-			"type":    "upstream_tool_call_as_text",
-			"message": "上游把工具调用降级成了正文文本（DSML 标记），本轮没有可执行的 tool_call，请重试",
+			"type": "upstream_tool_call_as_text",
+			// 503 前缀是给客户端的重试信号：DSH 的 classifyPiAiError 只看 message 首部的
+			// [45]\d\d 前缀，命中就归成 SERVER，而 SERVER 在 retryPolicy.retryableCodes 里，
+			// 于是这一跳失败会转成同一步的自动重试，而不是把「本轮没有可执行的 tool_call」
+			// 抛给用户手动重发。2026-12-09 实测：不带前缀时归为 PI_AI_ERROR，不重试。
+			"message": "503 Service Unavailable：上游把工具调用降级成了正文文本（DSML 标记），本轮没有可执行的 tool_call，客户端会自动重试",
+			"code":    "server_error",
 		},
 	}
 	b, err := json.Marshal(payload)

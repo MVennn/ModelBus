@@ -72,6 +72,11 @@ func TestDSMLFilterHoldsMarkedContent(t *testing.T) {
 	if !strings.Contains(s, "[DONE]") {
 		t.Fatalf("收口帧应当补 [DONE]，得到 %s", s)
 	}
+	// 客户端（DSH classifyPiAiError）只认 message 首部的 [45]\d\d 前缀；没有前缀时
+	// 这一跳会被归成 PI_AI_ERROR，不在 retryableCodes 里，用户只能手动重发。
+	if !strings.Contains(s, "503 Service Unavailable") {
+		t.Fatalf("收口帧应当带可重试的 503 前缀，得到 %s", s)
+	}
 	if stats.dsml.Load() != 1 {
 		t.Fatalf("计数应为 1，实为 %d", stats.dsml.Load())
 	}
