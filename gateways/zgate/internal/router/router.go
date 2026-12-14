@@ -819,6 +819,19 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 控制标记消毒（仅 chat，无开关）。
+	//
+	// 上游把工具调用写成正文（DSML 降级）的根因是上下文里已有这类标记字面量：
+	// 模型读到历史里自己的写法就继续照写。那一轮的所有重试重放的是逐字节相同的
+	// body，降级确定复现，maxRetries 打光也没用（2026-12-14 实测 4 连发全败）。
+	// 网关侧把标记破坏掉，客户端重放原始 body 也会变成干净版本。
+	if isChat && len(body) > 0 && containsControlMarker(body) {
+		if nb, n := SanitizeControlMarkers(body); n > 0 {
+			s.log.Infof("[sanitize] markers=%d in=%d->%d", n, len(body), len(nb))
+			body = nb
+		}
+	}
+
 	if !isChat && (isQoder(model) || isWorkBuddy(model) || isQwen(model)) {
 		writeJSON(w, 400, errorBody("WorkBuddy/Qoder/Qwen models only support chat/completions", "invalid_request_error"))
 		return
