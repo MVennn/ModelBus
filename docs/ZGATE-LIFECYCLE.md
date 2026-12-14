@@ -72,7 +72,7 @@ Task Scheduler 服务（`svchost.exe`）→ `wscript.exe` → 脚本 → `zgate.
 |---|---|
 | 登录后 | 立即由 §2.1 的唯一任务拉起（LogonTrigger）；漏跑由 PT1M 兜底 |
 | 换版 / 立即拉起 | `schtasks /run /tn ModelBus-zgate-watchdog`（父链 = Task Scheduler，脱离会话 Job Object） |
-| 备注 | 日常只用 `/query`、`/run`；改已有任务定义需提权（`Set-ScheduledTask` 在本机交互账户下报「拒绝访问」）。新建任务可 `Register-ScheduledTask` 带 `-Principal`（Interactive/Limited）直接注册；换触发器走「删 + 同名重新注册」（见 `~/.dsh/procedures/工具-Windows-非提权计划任务建改删权限边界.md`） |
+| 备注 | 日常只用 `/query`、`/run`；改已有任务定义需提权（`Set-ScheduledTask` 在本机交互账户下报「拒绝访问」）。新建任务可 `Register-ScheduledTask` 带 `-Principal`（Interactive/Limited）直接注册；换触发器走「删 + 同名重新注册」（见 `~/.dsh/procedures/工具-Windows-非提权任务权限边界.md`） |
 
 ### 2.3 已移除的旧链路
 

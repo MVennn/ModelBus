@@ -165,6 +165,8 @@ Claude-Haiku-5.5（403，`http!=403` 复通）。上游修好后无需人工改�
 
 ## 10. 同类模型免配置适配（网关守卫 auto 模式）
 
+> 三档定义与现网取值的唯一正本见 [ROUTING-POLICY.md](ROUTING-POLICY.md) §7.1；本节只讲「新增同类模型要不要改配置」的推进策略，不复述档位表。
+
 上游把思考加密、只回 `reasoning_details[type=reasoning.encrypted]` 这件事**不是某个模型专属**：
 同一个别名会按会话/连接粘到不同后端，任何走 deepseek 系思考协议的新模型都可能踩到。
 所以适配责任放在网关，不放在模型表。

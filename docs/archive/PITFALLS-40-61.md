@@ -34,7 +34,7 @@
   缺省不稳定，思考字段与流式分块都跟着变。关思考也不能靠 `off / wire=disabled`
   —— 实测该组合直接回 `HTTP 422 Unprocessable Entity`。
 - **怎么避**：档位一律取**官方文档里给到的真实档位**，
-  `~/.dsh/tools/patch-claude-style-effort.mjs` 把 `ki()/M()/h()/c()` 改成
+  `~/.dsh/tools/patch-claude-style-effort.mjs`（**已退役**，2026-12-14 核实工具目录无此文件，历史步骤勿照抄）把 `ki()/M()/h()/c()` 改成
   effort 为空时取 `model.reasoning.efforts` 末位（与宿主 `THINKING_LEVELS` 固定序一致），
   删掉 `Default` 占位并让 `directory.select()` 显式写入官方 effort。
   （该脚本已于 2026-11 下线，2026-12-08 实测 `~/.dsh/tools/` 内无此文件；现按宿主 DSH 侧的模型能力投影取 effort，正本见 [MODEL-STREAM.md](../MODEL-STREAM.md) §3。）
