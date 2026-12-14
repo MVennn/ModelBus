@@ -52,3 +52,20 @@ func TestDSMLGuardKeepsToolCallMessage(t *testing.T) {
 		t.Fatalf("未知原因走 DSML 文案，得到 %q", got)
 	}
 }
+
+// 流末尾残段常不补齐换行分隔，标记落在这一段时同样要拦下。
+func TestDSMLFilterCatchesLeakInTail(t *testing.T) {
+	f := newDSMLFilter("WB:test", testDSMLLogger(t), nil)
+	tail := strings.TrimRight(string(sseContentEvent("好，执行。</think>版式检查已通过")), "\n")
+	if got := f.feed([]byte(tail)); len(got) != 0 {
+		t.Fatalf("残段不应透传，得到 %q", got)
+	}
+	var buf bytes.Buffer
+	f.finish(&buf, nil)
+	if f.leakReason != "reasoning_leak" {
+		t.Fatalf("残段命中应标记 reasoning_leak，得到 %q", f.leakReason)
+	}
+	if !strings.Contains(buf.String(), "推理内容写进了正文") {
+		t.Fatalf("残段命中也要出 503 文案，得到 %q", buf.String())
+	}
+}

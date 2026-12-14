@@ -4177,3 +4177,11 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 单测：`internal/router/dsml_thinkguard_test.go`（扣留正样例 / 正常正文透传 / DSML 文案回归）。
 - **验证**：`go test ./internal/router/ -run TestDSML -v` 9 PASS、`ok zgate/internal/router`；`go vet ./internal/router/` 无输出；`go build ./...` exit 0；`gofmt -w` 已跑。
 - 未做：网关未重启（长驻进程，会话内禁自动重启），需用户挑时机；无标签的语义级泄漏不在拦截范围。
+
+## 2026-12-14 推理泄漏守卫补漏（尾部残段）
+
+- 复现：本会话 turn6 step1 的 text 块 1006 字符含 `</think>`，zgate 日志「推理内容写进了正文」0 命中 → 守卫整段漏检。
+- 根因：`feed()` 只处理以空行分隔收尾的完整事件，流末尾残段留在缓冲；`finish()` 在未 armed 时把残段原样写出，检测从未执行。
+- 修法：抽出 `dsmlFilter.detect()` 供 feed/finish 共用；`reasoning_leak` 命中后超过 `dsmlHoldCap` 不再回放，只裁最旧部分；新增 `TestDSMLFilterCatchesLeakInTail`。
+- **验证**：`go build ./...` exit 0；`go test ./internal/router/ -run TestDSML -v` 10 PASS、`ok zgate/internal/router 0.652s`。
+- 未做：网关未重启（长驻进程禁会话自动重启），新逻辑待用户重启装载。

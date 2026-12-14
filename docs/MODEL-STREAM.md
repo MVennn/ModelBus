@@ -213,4 +213,6 @@ Claude-Haiku-5.5（403，`http!=403` 复通）。上游修好后无需人工改�
 
 单测：`internal/router/dsml_thinkguard_test.go`（扣留正样例 / 正常中文正文透传 / DSML 文案回归）。
 
+检测由 `dsmlFilter.detect()` 统一承担，`feed()` 与 `finish()` 共用：流末尾不补齐空行分隔的残段同样会命中（2026-12-14 补，见单测 `TestDSMLFilterCatchesLeakInTail`）；`reasoning_leak` 命中后超过 `dsmlHoldCap` 也不回放，只裁掉最旧部分。
+
 边界：只在流式转换层扣留，不换通道、不改请求参数；没有标签的语义级泄漏不在拦截范围。

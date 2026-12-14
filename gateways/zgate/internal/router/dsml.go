@@ -76,22 +76,15 @@ func (f *dsmlFilter) feed(p []byte) []byte {
 		}
 		ev := f.line[:i+2]
 		f.line = f.line[i+2:]
-		if !f.armed && bytes.Contains(ev, dsmlMark) {
-			f.armed = true
-			f.hit = true
-			f.log.Warnf("[router] 上游把工具调用写成了正文（DSML 标记），后续正文扣留不转发（model=%s）", f.model)
-		}
+		f.detect(ev)
 
-		if !f.armed {
-			if mark := matchReasoningLeak(ev); mark != "" {
-				f.armed = true
-				f.hit = true
-				f.leakReason = "reasoning_leak"
-				f.log.Warnf("[router] 上游把推理内容写进了正文（%s），后续正文扣留不转发（model=%s）", mark, f.model)
-			}
-		}
 		if f.armed {
 			f.hold = append(f.hold, ev...)
+			if len(f.hold) > dsmlHoldCap && f.leakReason == "reasoning_leak" {
+				// 精确协议标记命中，不回放，只裁掉最旧部分防止内存膨胀。
+				f.hold = f.hold[len(f.hold)-dsmlHoldCap:]
+				continue
+			}
 			if len(f.hold) > dsmlHoldCap {
 				f.log.Warnf("[router] DSML 扣留超过 %d 字节，按误判处理原样放行（model=%s）", dsmlHoldCap, f.model)
 				out = append(out, f.hold...)
@@ -113,6 +106,8 @@ func (f *dsmlFilter) finish(w io.Writer, flusher http.Flusher) {
 	if f == nil {
 		return
 	}
+	// 流末尾残段常不补齐换行分隔，标记容易落在这一段，先检测再决定放行。
+	f.detect(f.line)
 	if len(f.line) > 0 && !f.armed {
 		_, _ = w.Write(f.line)
 		f.line = nil
@@ -169,4 +164,24 @@ func leakMessage(reason string) string {
 		return "503 Service Unavailable：上游把推理内容写进了正文（think 标签），本轮回答不可信，客户端会自动重试"
 	}
 	return "503 Service Unavailable：上游把工具调用降级成了正文文本（DSML 标记），本轮没有可执行的 tool_call，客户端会自动重试"
+}
+
+// detect 在事件进入转发前判定是否携带上游降级标记。
+// feed 与 finish 共用同一判定，尾部残段因此不会再绕过检测。
+func (f *dsmlFilter) detect(ev []byte) {
+	if f == nil || f.armed || len(ev) == 0 {
+		return
+	}
+	if bytes.Contains(ev, dsmlMark) {
+		f.armed = true
+		f.hit = true
+		f.log.Warnf("[router] 上游把工具调用写成了正文（DSML 标记），后续正文扣留不转发（model=%s）", f.model)
+		return
+	}
+	if mark := matchReasoningLeak(ev); mark != "" {
+		f.armed = true
+		f.hit = true
+		f.leakReason = "reasoning_leak"
+		f.log.Warnf("[router] 上游把推理内容写进了正文（%s），后续正文扣留不转发（model=%s）", mark, f.model)
+	}
 }
