@@ -4196,3 +4196,29 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 规模变化：工作区 1,572 文件 / 91MB → 1,167 文件 / 66.2MB。
 - **验证**：`python tools/check-docs.py` exit 0（69 篇全通）；`python tools/check-secrets.py` exit 0（703 文件）；`python tools/check-project.py` exit 0（9 项通过）；`GET http://127.0.0.1:7871/health` 200 `ok=true`（uptime 11,907s，WB child running，qoder 按需 stopped）；三目录 `Test-Path` 全 False。
 - 未做：未提交（用户未要求）；zgate 未重启（删除的是回退件，运行层未变）。
+
+
+## 2026-12-14 提示词缓存重计治理（ZGATE_PROMPT_FOLD_TURNS 3→2）
+
+- 现象：本会话 acp_cache 59 行快照，输入 4,797K、命中 92.8%；失分 = new content 96K + comp 72K + ttl 未归因重计 178K（占输入 3.7%、占失分 51%）。
+- 定因：zgate `[fold]` 每请求多折 1 条 tool 消息（日志 `tool_msgs` 2→47+）；`gateways/zgate/internal/router/prompt_compact.go:89-92` 的 `cut := userIdx[len(userIdx)-keepTurns]` 每请求前移 → 改写历史中段 → 前缀缓存作废重算。对账：tool_msgs 停住（54–56 请求）时 ttl=0；46→47 后 ttl 2485 / 3517。
+- 改动：用户级 env `ZGATE_PROMPT_FOLD_TURNS` 3→2（旧值备份 `%LOCALAPPDATA%\ZCodeGateway\env-backup-20261214-foldturns.txt`）；`/admin/drain?wait_ms=8000` → 停 PID 18864 → `schtasks /run /tn ModelBus-zgate-watchdog` 拉起 PID 26392；zgate.exe md5 前后同 `03B31510177C7873869CAF08AF2E36D5`。
+- 验证：新进程 env psutil 回读含 `ZGATE_PROMPT_FOLD_TURNS=2`；重启前 11 请求 ttl 均值 3,219；重启后（首条 8182 一次性）4 个稳定请求 1142/1528/845/0 均值 879（−73%）；acp_cache 88 行总体命中 94.0%。
+- 结论：停在 2；再降到 1 只省几百 token/请求且再砍一轮可回看工具输出，收益不抵风险。回滚：env 改回 3 后同样重启。
+
+[[TASK_ALL_DONE]]
+
+
+## 2026-12-14 折叠边界按消息索引块对齐（ZGATE_PROMPT_FOLD_BLOCK）
+
+- 改动：`prompt_compact.go` 的 `FoldOldToolOutputs` 增加 `block int` 参数（signature 由 turns, keepBytes 改 4 参），cut 取到后 `if block > 1 { cut -= cut % block }` 向下对齐到块边界；`router.go` 新增 env `ZGATE_PROMPT_FOLD_BLOCK`（>1 才生效，默认 0 关闭），并在注释区块说明。
+- 测试：`prompt_compact_test.go` 5 处旧调用补 `, 0`，新增 `TestFoldOldToolOutputsBlockAlign`（block=8 → moved=0，block=4 → moved=1）；`go test ./...` 通过，gofmt 干净。
+- 部署：用户级 env `ZGATE_PROMPT_FOLD_BLOCK=16`（原来未设置）；deploy-zgate.ps1 构建候选并重启（新 PID 39064，health 200）。
+- 观察：部署后首个请求一次 141.7K ttl（块切换），随后 6 个请求 ttl 0/0/0/4498/0/0；边界只在跨块时前移。
+- 实测结论：block=16 上线后 11 个请求 ttl 均值 1196（0,0,0,4498,0,0,0,0,4336,0,4320），对照 turns=2 无 block 的 91 请求均值 854 —— 块对齐无收益反而略差；已把 ZGATE_PROMPT_FOLD_BLOCK 设回 0 并重启（PID 37792），代码 + 测试保留（默认关）。
+
+[[TASK_ALL_DONE]]
+
+- 2026-12-14 根因补充：会话转录 291 条 user 消息里 266 条是 deep-ptc-state 的 delta 提醒 —— zgate fold 的 keepTurns 按 user 消息数计，cut 因此每步前移；任何「cut 单调前移」的切分摊到每请求≈新内容量 d，block 对齐的实测（854→1196）印证无收益；回退后 9 请求 ttl 均值 530、命中 99.2–99.8%。fold 边界优化到头，收尾。
+
+[[TASK_ALL_DONE]]
