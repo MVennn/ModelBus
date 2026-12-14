@@ -34,12 +34,23 @@ const (
 
 var dsmlMark = []byte(dsmlPipe + "DSML" + dsmlPipe)
 
+// reasoningLeakMarks 是上游把内部推理写进正文时残留的协议标记。
+// 2026-12-14 实测 WB:cn:deepseek-v4.1-flash：content 末尾出现 `</think>` 与整段内心话，
+// 正文已不可信，按 DSML 同样的方式扣留并让客户端重试。
+var reasoningLeakMarks = []string{
+	"</think",
+	"<\\/think",
+	"<|think",
+	"<|/think",
+}
+
 // dsmlFilter 坐在上游 SSE 与客户端写端之间。它只认完整事件（以空行分隔），
 // 不完整的那截留在 line 里等下一个读块，所以标记被拆到两个 TCP 段上也认得出。
 type dsmlFilter struct {
-	model string
-	log   *logx.Logger
-	stats *upstreamStats
+	leakReason string
+	model      string
+	log        *logx.Logger
+	stats      *upstreamStats
 
 	line  []byte // 未凑成完整 SSE 事件的残留
 	hold  []byte // 已扣留、不再转发的正文
@@ -70,6 +81,15 @@ func (f *dsmlFilter) feed(p []byte) []byte {
 			f.hit = true
 			f.log.Warnf("[router] 上游把工具调用写成了正文（DSML 标记），后续正文扣留不转发（model=%s）", f.model)
 		}
+
+		if !f.armed {
+			if mark := matchReasoningLeak(ev); mark != "" {
+				f.armed = true
+				f.hit = true
+				f.leakReason = "reasoning_leak"
+				f.log.Warnf("[router] 上游把推理内容写进了正文（%s），后续正文扣留不转发（model=%s）", mark, f.model)
+			}
+		}
 		if f.armed {
 			f.hold = append(f.hold, ev...)
 			if len(f.hold) > dsmlHoldCap {
@@ -78,6 +98,7 @@ func (f *dsmlFilter) feed(p []byte) []byte {
 				f.hold = nil
 				f.armed = false
 				f.hit = false
+				f.leakReason = ""
 			}
 			continue
 		}
@@ -118,7 +139,7 @@ func (f *dsmlFilter) finish(w io.Writer, flusher http.Flusher) {
 			// [45]\d\d 前缀，命中就归成 SERVER，而 SERVER 在 retryPolicy.retryableCodes 里，
 			// 于是这一跳失败会转成同一步的自动重试，而不是把「本轮没有可执行的 tool_call」
 			// 抛给用户手动重发。2026-12-09 实测：不带前缀时归为 PI_AI_ERROR，不重试。
-			"message": "503 Service Unavailable：上游把工具调用降级成了正文文本（DSML 标记），本轮没有可执行的 tool_call，客户端会自动重试",
+			"message": leakMessage(f.leakReason),
 			"code":    "server_error",
 		},
 	}
@@ -130,4 +151,22 @@ func (f *dsmlFilter) finish(w io.Writer, flusher http.Flusher) {
 	if flusher != nil {
 		flusher.Flush()
 	}
+}
+
+// matchReasoningLeak 返回命中的推理泄漏标记；空串表示未命中。
+func matchReasoningLeak(ev []byte) string {
+	for _, mark := range reasoningLeakMarks {
+		if bytes.Contains(ev, []byte(mark)) {
+			return mark
+		}
+	}
+	return ""
+}
+
+// leakMessage 按扣留原因给出 503 文案，前缀必须保留，客户端据此重试。
+func leakMessage(reason string) string {
+	if reason == "reasoning_leak" {
+		return "503 Service Unavailable：上游把推理内容写进了正文（think 标签），本轮回答不可信，客户端会自动重试"
+	}
+	return "503 Service Unavailable：上游把工具调用降级成了正文文本（DSML 标记），本轮没有可执行的 tool_call，客户端会自动重试"
 }
