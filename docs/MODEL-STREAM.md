@@ -195,3 +195,22 @@ Claude-Haiku-5.5（403，`http!=403` 复通）。上游修好后无需人工改�
 ```
 
 **踩坑提醒**：`Content-Length` 必须摘（`router.go` 对事件流 `Del("Content-Length")`），否则摘首段/插提示/掺心跳都会触发 `wrote more than the declared Content-Length` 断流，客户端 200 却 0 字节。细节见 [PITFALLS-40-61.md](archive/PITFALLS-40-61.md) §42「二次修复」第 2 条。
+
+---
+
+## 11. 正文推理泄漏扣留（think 标签）
+
+2026-12-14 定位：`WB:cn:deepseek-v4.1-flash` 在 `reasoning_effort=max` 下偶发把整段内心话连同 `</think>` 写进 `delta.content`，客户端看到「正常复述 + 半截思考」。宿主按字段分流如实记录；`reasoningGuard` 只管 reasoning 加密，也不拦这种混写。
+
+命中即走 `dsmlFilter` 同一扣留通路（`internal/router/dsml.go`）：
+
+| 标记（`reasoningLeakMarks`） | 动作 |
+| --- | --- |
+| `</think` / `<\\/think` / `<|think` / `<|/think` | `armed`，该事件与其后正文不转发 |
+| 已 `armed` | 继续扣留到本轮结束 |
+
+`finish()` 按 `leakReason` 分流 503 文案：`reasoning_leak` → 「上游把推理内容写进了正文（think 标签），本轮回答不可信，客户端会自动重试」；`503 Service Unavailable：` 前缀与 DSML 文案路径保持不变，客户端 retry 通路不区分原因。
+
+单测：`internal/router/dsml_thinkguard_test.go`（扣留正样例 / 正常中文正文透传 / DSML 文案回归）。
+
+边界：只在流式转换层扣留，不换通道、不改请求参数；没有标签的语义级泄漏不在拦截范围。

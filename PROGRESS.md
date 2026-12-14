@@ -4169,3 +4169,11 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 记忆清理：删 archived Document afa7d183 + 从 index.json 移除条目（436→435）；改写 检索闸门-全搜后自写-评判.md、modelbus-zgate-0-8-0-2f82466f.md 局部引用；删技能 modelbus-ops/references/console-design.md 并改 SKILL.md 四处 + DOCUMENTS-ROUTING.md:96。
 - 门面保留：CHANGELOG/release-notes 0.7/0.8/archive/PITFALLS §51-52 为历史流水，非死链，保留不改。
 - 验证：check-docs.py exit 0（61 篇全通）、check-memory-hygiene.mjs exit 0、check-skill-hygiene.mjs exit 0、sync-doc-index.mjs --dry-run exit 0（fixed=0 clean=435 missing=0）；活文档可视化后台关键字零残留。
+
+## 2026-12-14 正文推理泄漏扣留（think 标签）
+
+- 现象：`WB:cn:deepseek-v4.1-flash`（`reasoning_effort=max`）偶发把整段内心话连同 `</think>` 写进 `delta.content`；会话 session-3d859035 turn1 step4 的 content 为 `text:1477`、stream 全 text-chunks，同轮 step3 的 reasoning 分流正常 → 宿主与插件无责。
+- 改动：`gateways/zgate/internal/router/dsml.go` 新增 `reasoningLeakMarks` 与 `matchReasoningLeak`，命中即复用 `dsmlFilter` 的 armed 扣留；`finish()` 按 `leakReason` 分流 503 文案（原 DSML 文案与 503 前缀不变）。
+- 单测：`internal/router/dsml_thinkguard_test.go`（扣留正样例 / 正常正文透传 / DSML 文案回归）。
+- **验证**：`go test ./internal/router/ -run TestDSML -v` 9 PASS、`ok zgate/internal/router`；`go vet ./internal/router/` 无输出；`go build ./...` exit 0；`gofmt -w` 已跑。
+- 未做：网关未重启（长驻进程，会话内禁自动重启），需用户挑时机；无标签的语义级泄漏不在拦截范围。
