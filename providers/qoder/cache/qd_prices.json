@@ -121,5 +121,11 @@
     "peak": 0.8,
     "valley": 0.8,
     "off_peak": {}
+  },
+  "MiMo-V2.6-Pro": {
+    "price": 0.1,
+    "peak": 0.1,
+    "valley": 0.1,
+    "off_peak": {}
   }
 }
