@@ -264,9 +264,9 @@ ModelBus/
    `/qoder/gateway/` → `/gateways/upstream/qoder/`，`/workbuddy/cache/*.json` →
    `/providers/workbuddy/cache/*.json`，另加 `/gateways/runtime/`、`*.exe`。
 4. 改代码里的硬编码路径（**已定位，共 4 个文件**）：
-   - `tools/model_alias.py:60-61`（`WB_PRICING`、`QD_ENV`）
-   - `tools/model_probe.py:39`（`EFFECTIVE`）
-   - `tools/check-docs.py:26`、`tools/check-secrets.py:30`（`SKIP_REL_PREFIXES`）
+   - `tools/model_alias.py:74-75`（`WB_PRICING`、`QD_ENV`）
+   - `tools/model_probe.py:46`（`EFFECTIVE`）
+   - `tools/check-docs.py:33`、`tools/check-secrets.py:34`（`SKIP_REL_PREFIXES`）
 5. 改文档引用：16 篇文档 + `README.md` / `AGENTS.md` / `CONTRIBUTING.md` /
    `.github/ISSUE_TEMPLATE/bug_report.yml` 里共有 130 处路径。
    做法：`git grep -l 'workbuddy/gateway\|qoder/gateway\|opencode-go/\|tools/unified-router'`

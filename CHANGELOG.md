@@ -17,6 +17,37 @@
 
 ## 未发版（2026-11-17）
 
+- fix(zgate/router): 正文推理泄漏扣留 —— content 命中 `</think>`/`<|think` 等标记即扣留后续正文并按 503 触发客户端重试（docs/MODEL-STREAM.md §11）
+
+### 未发版补记：2026-11-18 → 2026-12-09（24 提交，实测）
+
+> 2026-12-09 整理记忆补记：逐条摘要，细节与回退看各提交 diff 与 docs/reports；发版时并入正式段落。
+
+- df07930 fix(zgate/router): DSML 失败帧带 503 前缀，客户端可自动重试
+- 1e5fd27 docs(reports): 补入库 2026-12-06/07/08 三份模型同步报告
+- 9adde0b docs(evidence): 附 2026-12-06 审计分片
+- 86536a2 docs: 标注历史快照与 2026-12-06 现读差异
+- f9a1c30 docs(doc-rules): 成员表补齐 11 篇并为引言块加例外
+- ed65002 docs(reports): 收录 2026-12-03 模型同步报告与 evidence 快照
+- 5b7e5e8 docs: 纠正 upstream 口径与历史案例标注
+- 9ebac9a fix(check-project): 把仓根与 tools 顶层 PS1 纳入 BOM 门禁
+- ef254a5 fix(sync-models): 补 UTF-8 BOM 修复 PS5.1 解析崩溃
+- 20e4479 docs(reports): 附 2026-12-02 模型同步报告与证据
+- 6aa0fe0 docs: 去本机化占位符路径并纠正陈旧真值
+- 27aab98 feat(web-admin): 基于 art-design-pro 构建 ModelBus 管理后台
+- 80755bc refactor(console): 移除可视化后台代码、文档与相关记录
+- a854ebe chore(norm): 接入跨仓 Normalization 规范（hooks/secrets/ci/docs 口径统一）
+- 28c6936 fix(zgate): 429 不再给单跳链埋 45s 冷却（避免全量502）
+- 27b4933 fix(zgate): 回滚失败不再记为成功
+- 216dbb9 fix(sync): 等待同步进程并回传退出码
+- 3a85543 docs(audit): 补记推理档位实测、Anthropic 丢档位修复与 GLM 裁决
+- 005f126 feat(reasoning): 修复 Anthropic 上游丢档位并加全矩阵探针
+- d70d592 docs(models): 同步 hydrogen 删除后的文档口径与模型计数
+- 927d37c fix(models): 主力移除 Gemini-4-Hydrogen 并清除 odyfree 线路
+- 66ac15d chore: ignore literal %SystemDrive% cache dir; stage model sync docs
+- ea24ccd docs: 同步模型路由口径并退役旧记忆体系
+- 5b6d7ad fix(sync): 修 reasoningEfforts 布尔锁死，Qwen 链首与默认思考档口径落地
+
 ### 模型隐藏名单：ZCode 兼容投影也开始生效
 
 > 未发版，版本号不动。
@@ -35,7 +66,7 @@
 - **工具链**：`model_alias.py` 删 `CHANNEL_RANK.QN` / `EFFORT_CHANNELS` / `CHANNEL_PREFIX` / `price_of` 的 QN 分支 / `qn:` 前缀解析 / `QN_FREE_UNTIL`；`caps_upstream.py` 不再采 QN 目录；`tools/console` 段名去 `qiniu`；`check-project.py` 的 upstreams 口径 7 → 6。
 - **数据**：`model-alias-map.json`、`provider_config.json`、`quota-windows.json`、`model-sync-state.json`、`model_probe.json` 清掉 `Conatus` 与 `qn:*` 条目；`catalog/*.json` 去掉 QN 源与 Conatus 行；`dsh_sync.py --apply` 重投影，DSH 模型表少 Conatus。
 - **文档 / 记忆**：删除 `docs/QINIU.md`；README / AGENTS / ARCHITECTURE / TOOLS / MODEL-PROVIDERS / MODEL-ALIAS / ROUTING-POLICY / MAINTENANCE / MODEL-VISIBILITY / CAPABILITY-AUDIT / DSH-FIRST / SECRETS / ZGATE-LIFECYCLE / ZEN-FREE-INTEGRATION-PLAN 统一改 6 个 upstreams；mnemon 5 篇 active 文档去掉 QN 引用。
-- **回退**：本机 `.work/qn-retire-20261118/` 存 `QINIU.md`、`providers/qiniu/.env.local`、5 个 zcode 状态文件与 `cordis.patch.yml.bak`；DSH 侧另有 `cordis.patch.yml.bak-dshsync-20261118-*`。恢复 QN 需同时还原这几处并重启 zgate。
+- **回退**：本机 `.work/qn-retire-20261118/` 存 `QINIU.md`、`providers/qiniu/.env.local`、5 个 zcode 状态文件与 `cordis.patch.yml.bak`；DSH 侧另有 `cordis.patch.yml.bak-dshsync-20261118-*`。恢复 QN 需同时还原这几处并重启 zgate。（2026-12-09 核对：该 `.work` 目录已被清理、实测不存在；如恢复 QN，从 git 历史取原件，如 `git show 5b6d7ad^:docs/QINIU.md`。）
 
 ### 模型隐藏名单：OC 线先藏起来，配置一条不删
 

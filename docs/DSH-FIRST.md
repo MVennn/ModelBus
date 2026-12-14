@@ -83,7 +83,7 @@
 |---|---|---|---|
 | **批 1 能力真值** | `tools/model_caps.py`（解析 + `--check` / `--apply --target`）、`catalog/model_caps.json`（真源）、`tests/test_model_caps.py`；备份后把 11 条补进 `provider_config.json` | `--check` 覆盖 20 条、`unittest` exit 0、`provider_config` 与 `cordis.patch.yml` 逐字段一致 | 已落地 2026-11-11（见 §3.1） |
 | **批 2 命名去 ZCode + DSH 适配** | 6 个脚本改名（`workbuddy_zcode_sync.py`→`workbuddy_sync.py`、`workbuddy_probe_zcode.py`→`workbuddy_probe.py`、`zcode_effective_body.js`→`effective_body.js`、`qoder_zcode_sync.py`→`qoder_sync.py`、`qoder_probe_zcode.py`→`qoder_probe.py`、`qwen_zcode_sync.py`→`qwen_sync.py`）+ 路径引用与自造 env 别名同批改；门面主语改「DSH 主宿主 + 各类 agent」；新增 `tools/agent_profiles.py` | `check-docs` / `check-project` / `unittest` 全绿；第一方代码旧脚本名零残留；`sync-models.ps1` 夹具跑通并比对产物 diff | **本轮落地（2026-11-11）** |
-| **批 3 DSH 控制面** | `~/.dsh/plugins/src/modelbus-control/`：`llm/stream` 改写 provider/model 做路由，`ctx.webServer.register` 开 `/api/modelbus/*`（catalog / route / observe / budget） | 插件在本机 profile 加载成功；`/health`、`/v1/models` 契约不变 | 待排 |
+| **批 3 DSH 控制面** | 规划位置 `~/.dsh/plugins/src/<插件名>/`：`llm/stream` 改写 provider/model 做路由，`ctx.webServer.register` 开 `/api/modelbus/*`（catalog / route / observe / budget）。**2026-12-08 核实：未落地**——`~/.dsh/plugins/src/` 只有 `dsh-error-lessons`，全仓无 `/api/modelbus/*` 实现，原写死的 `modelbus-control/` 路径已删 | 插件在本机 profile 加载成功；`/health`、`/v1/models` 契约不变 | 待排（控制面未实现，路径不可引用） |
 | **批 4 多 agent** | 已是当前架构的扩展维度：`tools/agent_profiles.py` 给每类 agent 提供只读投影；per-agent 预算与冷却按 `X-Agent-Id`（或 preset id）分桶，`chainBudgetSec` / 冷却表按桶存 | 两个 agent 并发不断言互相污染；单 agent 行为与现在一致 | 接口本轮落地；分桶按 §6 演进 |
 
 批 1 不动网关、不动长驻进程，只读配置 + 写一个副本后再落真身（`provider_config.json.bak-<时间戳>`，失败可秒回滚）。

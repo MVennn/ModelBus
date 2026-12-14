@@ -33,7 +33,8 @@
 | [VERSIONING.md](VERSIONING.md) | **版本晋升正本**：三段式进位、仓库发布号在哪维护、什么时候不动版本号。发版规则并入本篇 |
 | [SECRETS.md](SECRETS.md) | **凭据位置正本**：一律走环境变量，**只写位置不写值**；上传公开仓库前必读 |
 | [release-notes/README.md](release-notes/README.md) | **Release 说明格式正本**：形状、动词四选一、覆盖率红线、固定尾巴 |
-| [MODEL-STREAM.md](MODEL-STREAM.md) | **流式 / 思考 / 输出 / TPS 准入正本**：模型进表即自动纳入，新增模型免人工逐个测试；含上游加密思考分流 `ENC` 判定口径，§10 记网关守卫 `auto` 模式的同类模型免配置适配 |
+| [MODEL-STREAM.md](MODEL-STREAM.md) | **流式 / 思考 / 输出 / TPS 准入正本**：模型进表即自动纳入，新增模型免逐个测试；含上游加密思考分流 `ENC` 判定口径，§10 记网关守卫 `auto` 模式的同类模型免配置适配 |
+| [ZEN-FREE-INTEGRATION-PLAN.md](ZEN-FREE-INTEGRATION-PLAN.md) | **OpenCode Zen 免费模型接入踩点（只踩点，未改真配置）**：Zen 免费档的两道门（额度与协议）、接入 zgate 的落点与可回滚落地步骤 |
 
 ## 三、排错与踩坑
 
@@ -58,7 +59,7 @@
 | [BENCHMARKS.md](BENCHMARKS.md) | **外部跑分参考**：AI 能力专项测试（2026-09-11 快照）+ ArenaGalleri 实时榜；主力自动扩充的基准、窗口与候选表 |
 | 仓库根 [third-party/](../third-party/README.md) | 随仓分发的上游文件：ZCode 规则数据与引擎源码、ZCodium 规则切片，各带来源凭证 |
 | 仓库根 [LICENSE](../LICENSE) | 许可证全文（**MIT**），与 [NOTICE](../NOTICE) 配套 |
-| [reports/](reports/README.md) | **同步报告索引**：只保留最近一次自动化结束后的模型清单快照与变化（新增 / 移除 / 分组 / 链路）；2026-11-06 之前的历次一次性快照已清理 |
+| [reports/](reports/README.md) | **同步报告索引**：保留近 24 次（2026-11-06 起）自动化结束后的模型清单快照与变化（新增 / 移除 / 分组 / 链路）；更早的历次一次性快照已清理 |
 | [release-notes/](release-notes/README.md) | 面向使用者的 Release 说明，文件名 = `versionName`；格式规范在它的 README。最近一份 Release 说明：[0.9.1.md](release-notes/0.9.1.md)。已发布：[0.9.0.md](release-notes/0.9.0.md) / [0.8.0.md](release-notes/0.8.0.md) / [0.7.0.md](release-notes/0.7.0.md) / [0.6.0.md](release-notes/0.6.0.md) / [0.5.0.md](release-notes/0.5.0.md) / [0.4.0.md](release-notes/0.4.0.md) / [0.3.0.md](release-notes/0.3.0.md) / [0.2.0.md](release-notes/0.2.0.md) / [0.1.0.md](release-notes/0.1.0.md) |
 | `../evidence/` | 证据快照：网关模型目录、自动收录报告、WorkBuddy 接入线历史台账（只读） |
 | [../.githooks/pre-commit](../.githooks/pre-commit) | 提交前敏感信息闸门：启用 `git config core.hooksPath .githooks` |
@@ -67,4 +68,3 @@
 
 > 新增 / 删除文档后**必须同步更新本索引**（规则见 [DOC-RULES.md](DOC-RULES.md)）；
 > 新文档至少要被一处既有文档引用，不允许孤儿。
-> 新增踩点：[ZEN-FREE-INTEGRATION-PLAN.md](ZEN-FREE-INTEGRATION-PLAN.md) —— OpenCode Zen 免费模型接入 ModelBus 的两道门、接入点与可回滚落地步骤（只踩点，未改真配置）。

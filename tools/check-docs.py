@@ -115,6 +115,8 @@ def main() -> int:
         return 1
     anchor_map = {m: anchors_of(m) for m in mds}
     tracked = tracked_paths()
+    if tracked is None:
+        print("[WARN] git 不可用：跳过「链接目标会不会进仓库」检查（本机绿不代表 CI 绿）")
     problems: list[str] = []
     linked: set[str] = set()
 

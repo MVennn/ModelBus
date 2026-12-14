@@ -112,5 +112,7 @@ desktop.ini
 /docs/reports/_last-sync.txt
 
 # ---- 环境变量字面量目录（搜狗/App-V 把 %SystemDrive% 当相对路径落在仓根，非项目文件）----
-%SystemDrive%/
+%SystemDrive%
+undefined
+$ret
 .local/

@@ -75,7 +75,7 @@ DSH 看到的每个字段，是 ZCode 引擎按顺序叠加 6 组规则算出来
 
 ---
 
-## 2. 19 个模型的能力值现状（2026-11-11 复算）
+## 2. 19 个模型的能力值现状（2026-11-11 历史口径；现网 canonical 9，见本篇 :3）
 
 数据来自 `~/.dsh/profiles/desktop/cordis.patch.yml`（YAML 解析，非正则）与 `~/.zcode/v2/provider_config.json`。
 

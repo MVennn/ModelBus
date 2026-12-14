@@ -3,6 +3,7 @@
 > **一句话**：千问平台是**只提供 Anthropic Messages 协议**的直连上游，经 `zgate`
 > 协议桥接入免费组；免费额度是「每模型 1M tokens、2026-12-15 到期、用完即停」的试用池，
 > 由**四道漏斗**从 506 条额度里筛出 14 个真能用的模型，全部按 0 积分进免费组。
+> **「14 个」是 2026-10 快照**；2026-12-08 实测现役 3 个（DeepSeek-4.1-Flash / Qwen-3.8-Max / Qwen-3.8-Flash，均走 `QW` 尾跳），免费组只剩 `HY4-Flash-Free`（WB 链）。
 >
 > **状态：已接入（2026-10-28）。** 本篇是接入正本；通用方法见
 > [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §0，命名与链路规则见 [MODEL-ALIAS.md](MODEL-ALIAS.md)。
