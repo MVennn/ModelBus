@@ -17,6 +17,8 @@
 
 ## 未发版（2026-11-17）
 
+- chore(repo): 死重清理 —— 删除 `web-admin/`（88,918 行 Vue 后台模板，仅 1 次提交、从未构建、运行层与 CI 零引用）、`providers/opencode-zen/`（zen-relay，2026-11-17 已停用）、`gateways/legacy-router/`（919 行旧 Node 路由，zgate 稳定后过期）；同步 AGENTS/docs 引用与 `check-docs.py` 跳过项；本机删 3 份 `zgate.exe` 副本与 12 个 `.bak`。回退：`git checkout HEAD -- <path>`（本清理未提交，HEAD 仍含全部文件）。
+
 - fix(zgate/router): 推理泄漏检测补尾部残段与扣留回放 —— `detect()` 由 feed/finish 共用，流末尾不补齐空行的残段不再绕过（2026-12-14 实测泄漏即走这条路径）
 
 - fix(zgate/router): 正文推理泄漏扣留 —— content 命中 `</think>`/`<|think` 等标记即扣留后续正文并按 503 触发客户端重试（docs/MODEL-STREAM.md §11）

@@ -1,7 +1,0 @@
-.git
-.github
-.vscode
-node_modules
-*.log
-Dockerfile
-.dockerignore

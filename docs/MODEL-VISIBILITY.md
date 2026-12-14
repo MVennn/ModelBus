@@ -74,6 +74,8 @@ python tools/model_visibility.py show --channel OC          # 恢复该渠道
 python tools/model_visibility.py show --all                 # 清空名单（全部恢复）
 ```
 
+> zen-relay 任务已删除（2026-12-14），不再有第二行 `Enable-ScheduledTask`。
+
 - `hide --channel OC` 是**渠道级真开关**：写 `channels.OC`，同时把主渠道为 OC 的型号写进 `models`
   做选择器隐藏；重投影后 alias map 里所有 OC 跳被移除、纯 OC 型号整条消失，zgate 热加载立即生效（不用重启）。
 - `--channel` 按 alias map 的**主渠道**（`models[<id>].channel`）筛型号，不是「链上出现过」；
@@ -126,7 +128,7 @@ python tools/model_visibility.py show --all                 # 清空名单（全
 | 任务 | 与 OC 线的关系 | 隐藏时 |
 |---|---|---|
 | `ModelBus 模型同步`（每日 12:00） | 重写 provider_config / alias map / DSH 投影 | 停用 |
-| `ModelBus-zen-relay-watchdog`（每 5 分钟） | 守护 8789 的 OC Zen 免费档代理 | 停用 |
+| ~~`ModelBus-zen-relay-watchdog`~~（已删除） | 原守护 8789 的 OC Zen 免费档代理 | 无需处理（2026-12-14 随 zen-relay 删除） |
 | `ModelBus-zgate-watchdog`（登录 + 每分钟） | 网关本体，WB / GM / QD 线也靠它 | **保留** |
 
 ```powershell
@@ -136,14 +138,7 @@ Enable-ScheduledTask  -TaskName "ModelBus 模型同步"            # 恢复
 
 停用不删除任务定义，触发器和动作都还在。
 
-**停任务只是不再守护，已经起来的实例还活着。** zen-relay 是 `bun providers/opencode-zen/zen-relay/server.js` 起的 8789 监听，要单独停：
-
-```powershell
-Get-CimInstance Win32_Process -Filter "Name='bun.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 8789   # 无输出 = 已关
-```
-
-2026-11-17 那次停的就是它（PID 18828）；watchdog 已停，所以不会再被拉起来。
+**zen-relay 已整体删除**（2026-12-14 死重清理）：原 `bun providers/opencode-zen/zen-relay/server.js` 起的 8789 监听不再存在，无需再停进程或查端口；历史停用记录（2026-11-17，PID 18828）保留在 git 历史与 CHANGELOG。
 
 > 2026-11-18 补：此前「隐藏只作用于 DSH」是当时的口径，ZCode 仍收到 18 个 OC 型号；现已改成两条投影共用同一份名单（`model_alias.hidden_sets()`），ZCode 侧同样看不到被藏型号。
 
@@ -169,7 +164,6 @@ python tools/model_visibility.py hide --channel OC --reason "OC 订阅暂停续�
 ```powershell
 python tools/model_visibility.py show --channel OC
 Enable-ScheduledTask -TaskName "ModelBus 模型同步"
-Enable-ScheduledTask -TaskName "ModelBus-zen-relay-watchdog"
 ```
 
 ---

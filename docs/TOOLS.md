@@ -16,13 +16,15 @@
 | 项 | 要求 | 说明 |
 |---|---|---|
 | Python | 3.x，**只用标准库**（无第三方依赖） | 除 `tools/make_social_preview.py`（门面资源重生成，需 numpy + Pillow）、`tools/dsh_sync.py`（读 DSH profile，需 PyYAML）与 `tools/model_stream_check.py`（流式准入探针，读 `cordis.patch.yml`，需 PyYAML）外，其余所有 `.py` 脚本 |
-| Node.js | 18+ | 跑 `.js` 脚本（探测、统一路由、思考字段映射） |
+| Node.js | 18+ | 跑 `.js` 脚本（探测、思考字段映射） |
 | 凭据 | **只走环境变量** | 变量名与取值见 [SECRETS.md](SECRETS.md) §3.5 |
 | 客户端 | ZCode 桌面端（Windows） | 脚本读它的 `provider_config.json`，路径见 [SECRETS.md](SECRETS.md) §3.4 |
 
 ## 1. 工具清单
 
 > 2026-12-06 补记：`tools/` 下另有 `check-docs.py`、`check-secrets.py`（文档与密钥门禁）、`effort_probe.py`、`model_score.py`（探测/评分）未列入下表。
+
+> 2026-12-14：`gateways/legacy-router/`（`unified-router.js` / `protocol_bridge.js`）已随死重清理删除，下表不再列。
 
 | 脚本 | 作用 | 输出产物 | 长期 |
 |---|---|---|---|
@@ -42,12 +44,10 @@
 | `tools/agent_profiles.py` | **DSH 主宿主下各类 agent 的只读模型投影**：以 `catalog/model_caps.json` 为唯一能力真源，为 session / subagent / headless / service-plugin 四类 profile 生成只读投影；`--list` 列出 profile、`--check` 对账漂移、`--json` 输出机器可读结果；**不写任何现网配置** | 只读投影（stdout / `--json`），无落盘写入 | ✅ 长期 |
 | `tools/model_probe.py` | 用 **宿主生效请求体**（`effective_body.js` + provider id）探测三组模型；经 7871，含桥接模型；结果带 `ever_ok` | `~/.zcode/v2/model_probe.json`（活数据） | ✅ 长期 |
 | `tools/model_stream_check.py` | **流式 / 思考 / 输出 / TPS 自动准入探针**：以 `~/.dsh/profiles/<profile>/cordis.patch.yml` 的 `llm-pi-ai` 模型表为唯一契约，模型进表即自动纳入；`--changed` 只测新增 / 档位变更 / 待复查，`--soft` 供每日同步链尾调用不阻断；首选档思考占满预算时同档位提至 2048 补测正文；单列 `ENC` 识别上游加密思考分流（零明文 thinking delta 不再混判为模型故障）。判定口径与接线守卫见 [MODEL-STREAM.md](MODEL-STREAM.md) | `.work/model-stream/report-<UTC>.json` 与 `latest.json`（`.gitignore` 排除） | ✅ 长期 |
-| `gateways/legacy-router/protocol_bridge.js` | chat ↔ Anthropic Messages / OpenAI Responses 转换（旧 Node 实现，已由 zgate 内置桥取代） | 由 `unified-router.js` require | ⚠️ 回退用（保留一个版本） |
 | `providers/workbuddy/workbuddy_fetch_pricing.py` | 拉网关目录接口 → 归一化 → 写价格表（打印倍率变化 / 新增 / 下架摘要）；条数骤降时逐个探活，只删确认下架的 | `providers/workbuddy/cache/wb_pricing.json`（写前自动备份） | ✅ 长期 |
 | `providers/workbuddy/workbuddy_probe.py` | 用 **宿主生效请求体** 探测网关模型可用性，可断点续跑 | `providers/workbuddy/cache/wb_zcode_probe.json`；`workbuddy/logs/wb_zcode_probe.log` | ✅ 长期 |
 | `providers/workbuddy/workbuddy_sync.py` | **默认统一模式**：把 WorkBuddy 模型并入现役三个 chat 组（主力 / 免费 / 省钱）；`--separate` 才写免代 / 低代 / 高代 / 备用四个独立 provider（历史兼容模式，非默认）。倍率取价格表归一化的 `eff_rate`/`list_rate`（免费 `-f` 条目 0.0 进免代）；probe 为 blocked/unavailable 的模型移除，复通后自动加回。`--reclassify-only` 只搬备用档，`--reorder-only` 只重排（分离模式） | 备份 `provider_config.json.bak-wbproxy-<时间戳>` | ✅ 长期 |
 | `providers/workbuddy/effective_body.js` | 复刻兼容投影引擎的规则解析顺序，算某 modelId **真实会发的请求体** | stdout JSON | ✅ 长期（`workbuddy_probe.py` 依赖它，必须同目录） |
-| `gateways/legacy-router/unified-router.js` | **旧 Node 路由**（回退用）：与 zgate 行为对齐；P3 验收通过后删除 | 日志 `router.stdout.log` / `router.stderr.log` | ⚠️ 回退用（保留一个版本） |
 | `gateways/upstream/workbuddy/` | 上游 WorkBuddy2API Panel 的**独立 clone** + 运行时（`config.json` / `auths/` / `data/` / `wb2api.exe`）；整目录被 `.gitignore` 排除 | 网关自身的 `data/` 与日志 | ✅ 长期（更新：`git -C gateways/upstream/workbuddy pull --ff-only`） |
 | `gateways/upstream/qoder/` | 上游 qoder2api-hub 的**独立 clone** + 运行时（`accounts/` / `usage/` / `umid/`）；整目录被 `.gitignore` 排除。默认 `127.0.0.1:8790`，`start-qoder-proxy.bat` / `stop-qoder-proxy.bat` 管理 | 网关自身的 `accounts/scheduler/state.json`、`qoder-proxy.log` / `.err.log` | ✅ 长期（更新：`git -C gateways/upstream/qoder pull --ff-only`） |
 | `providers/qoder/qoder_sync.py` | **默认合并**：拉 qoder2api-hub `/v1/models` → 排除 `Auto`/`Fast` 别名 → 按 `price_factor` 把 `qoder:` 前缀模型并入三个 chat 组（主力 / 免费 / 省钱）；`--separate` 才写独立的 `qoder` provider；`--probe-file` 只保留探测 `ok`（或曾 ok 的瞬时限流），默认 `--max-price 0.8`。每天 12:00 定时任务里与 `qoder_probe.py` 成对执行（见 [MAINTENANCE.md](MAINTENANCE.md) §6） | 备份 `provider_config.json.bak-qoder-merge-<时间戳>`（separate 模式 `.bak-qoder-<时间戳>`）；dry run 打印落组 | ✅ 长期 |

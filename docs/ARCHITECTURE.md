@@ -9,7 +9,7 @@
 6 个 upstream（OC / WB / QD / QW / GM / HJ）与 2 个 child（workbuddy :7863、qoder :8790）；接入层是 `providers/`。落地差异与实测数据见 §10，日常操作见
 [MAINTENANCE.md](MAINTENANCE.md) §8，自启与换版见 [ZGATE-LIFECYCLE.md](ZGATE-LIFECYCLE.md)。
 
-**路径快照**：§0–§5 里出现的 `tools/unified-router.js`、`tools/protocol_bridge.js` 是 2026-10 迁移前的路径，这两个文件现已不存在；路由与协议桥的正本是 `gateways/zgate`（`internal/router`、`internal/bridge/bridge.go`），旧 Node 实现留在 `gateways/legacy-router/` 作回退（清单见 [TOOLS.md](TOOLS.md) §1，现役日常操作见 [MAINTENANCE.md](MAINTENANCE.md) §8）。§1 与 §4.3 的表格按当时实测原样保留。
+**路径快照**：§0–§5 里出现的 `tools/unified-router.js`、`tools/protocol_bridge.js` 是 2026-10 迁移前的路径，这两个文件现已不存在；路由与协议桥的正本是 `gateways/zgate`（`internal/router`、`internal/bridge/bridge.go`），旧 Node 回退栈 `gateways/legacy-router/` 已于 2026-12-14 删除（回滚用 git 历史，当时清单见 [TOOLS.md](TOOLS.md) §1 的 2026-12-14 前版本，现役日常操作见 [MAINTENANCE.md](MAINTENANCE.md) §8）。§1 与 §4.3 的表格按当时实测原样保留。
 
 ---
 
@@ -246,7 +246,7 @@ ModelBus/
 |---|---|
 | `workbuddy/gateway/` | `gateways/upstream/workbuddy/` |
 | `qoder/gateway/` | `gateways/upstream/qoder/` |
-| `tools/unified-router.js`、`tools/protocol_bridge.js` | 迁入 `gateways/zgate/` 并重写为 Go；JS 版留在 `gateways/legacy-router/` 作回退 |
+| `tools/unified-router.js`、`tools/protocol_bridge.js` | 迁入 `gateways/zgate/` 并重写为 Go；JS 版曾留 `gateways/legacy-router/` 作回退，2026-12-14 已删 |
 | `opencode-go/ops/opencode-header-proxy.js` | 先留在 `providers/opencode-go/ops/`，P3 后由 zgate profile 取代 |
 | `opencode-go/{ops,probe}/` | `providers/opencode-go/` |
 | `workbuddy/*.py`、`workbuddy/cache/`、`workbuddy/logs/` | `providers/workbuddy/` |
@@ -436,6 +436,8 @@ foreach ($p in 7863,7871,8790,8787) {
 | P2 路由 + 协议桥 | 完成。Go 实现约 2000 行（含测试），替换 857 行 JS |
 | P3 子进程回收 | 两个 child 都用 `ondemand`（空闲 300 秒回收）；签到/保活用 `windows` 定时窗口兜底 |
 
+> 2026-12-14 补注：上表里的 `legacy-router` 已随死重清理删除；现 `gateways/` 只有 `zgate` 与 `upstream/`。
+
 ### 10.2 与提案的差异
 
 1. **去掉了「跟随 ZCode 主进程」**。在 Go 里判 ZCode 主进程要读 PEB 命令行（`--type=` 过滤），
@@ -450,7 +452,7 @@ foreach ($p in 7863,7871,8790,8787) {
    且启动脚本跑完即退，不留常驻进程。
 3. ~~`scheduled` 窗口档没有实现~~ —— 2026-10-23 晚补上（见 §10.6）：它不是第三种 policy，
    而是给任意 child 加的 `windows` 列表，窗内按 `always` 处理。
-4. **旧 JS 路由保留**在 `gateways/legacy-router/`，作为回退；P3 验收通过后可删。
+4. **旧 JS 路由已删除**（2026-12-14；原 `gateways/legacy-router/`，P3 验收 2026-11 已通过，回滚用 git 历史）。
 5. **自启是单计划任务，换版走生命周期脚本**（2026-11-11）。只剩 `\ModelBus-zgate-watchdog`
    （LogonTrigger 登录即拉起 + PT1M 每 1 分钟跑一次 `ensure-zgate.vbs` → `ensure-zgate.ps1`，
    `/health` 不通就拉回；原 `\ModelBus-zgate-hidden` 已删除）。改完 `gateways/zgate/` 下的 Go 代码由 agent 自动执行

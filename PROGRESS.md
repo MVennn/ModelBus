@@ -4185,3 +4185,14 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 修法：抽出 `dsmlFilter.detect()` 供 feed/finish 共用；`reasoning_leak` 命中后超过 `dsmlHoldCap` 不再回放，只裁最旧部分；新增 `TestDSMLFilterCatchesLeakInTail`。
 - **验证**：`go build ./...` exit 0；`go test ./internal/router/ -run TestDSML -v` 10 PASS、`ok zgate/internal/router 0.652s`。
 - 未做：网关未重启（长驻进程禁会话自动重启），新逻辑待用户重启装载。
+
+
+## 2026-12-14 死重清理（web-admin / zen-relay / legacy-router）
+
+- 用户令：「对项目进行代码优化，对相关内容进行合并精简，依据你的结论」。
+- 删除：`web-admin/` 整目录（415 文件 88,918 行，Art Design Pro 模板；唯一提交 27aab98 后零改动、无 dist、CI 零引用、node_modules 259,412,184 字节）；`providers/opencode-zen/`（zen-relay 28 文件 4,715 行，2026-11-17 停用）；`gateways/legacy-router/`（2 文件 919 行旧 Node 路由，P3 验收后过期）。
+- 文档同步 16 处：`AGENTS.md` gateways 说明；`docs/ARCHITECTURE.md` 路径快照 + §4.3 迁移表 + §10 补注；`docs/TOOLS.md` 删两条旧路由行并改 Node 说明；`docs/MAINTENANCE.md` 定期任务与暂停恢复段改现读；`docs/MODEL-VISIBILITY.md` 任务表与恢复命令去掉 zen-relay；`docs/ZEN-FREE-INTEGRATION-PLAN.md` 头部改「已下线」；`tools/check-docs.py` SKIP 前缀去掉 zen-relay；`CHANGELOG.md` 增 chore(repo) 条。
+- 本机残留：删 `zgate.exe.bak-deploy-20261214-104808`、`zgate.exe~`、`zgate.json.bak-gmfields-*`、`main.go.bak-*`、`internal` 下 7 个 `.bak-*`、`wb_pricing.json.bak-*` 5 份、`tools/dsh_sync.py.bak-effort-*`。
+- 规模变化：工作区 1,572 文件 / 91MB → 1,167 文件 / 66.2MB。
+- **验证**：`python tools/check-docs.py` exit 0（69 篇全通）；`python tools/check-secrets.py` exit 0（703 文件）；`python tools/check-project.py` exit 0（9 项通过）；`GET http://127.0.0.1:7871/health` 200 `ok=true`（uptime 11,907s，WB child running，qoder 按需 stopped）；三目录 `Test-Path` 全 False。
+- 未做：未提交（用户未要求）；zgate 未重启（删除的是回退件，运行层未变）。

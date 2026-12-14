@@ -78,8 +78,8 @@
 
 ## 4. 目录两轴：`gateways/` 跑进程，`providers/` 跑脚本
 
-- `gateways/` 只放**会被启动的东西**：`zgate`（Go 入口）、`legacy-router`（旧 Node 路由，回退用）、
-  `upstream/{workbuddy,qoder}`（上游 clone，gitignored）。
+- `gateways/` 只放**会被启动的东西**：`zgate`（Go 入口）、
+  `upstream/{workbuddy,qoder}`（上游 clone，gitignored）；旧 Node 路由 `legacy-router` 已于 2026-12-14 删除，回滚用 git 历史。
 - `providers/` 只放**手动执行的采集/探测/同步脚本**：`opencode-go/`、`workbuddy/`、`qoder/`。
 - `tools/` 放跨供应商工具（`model_alias` / 榜单 / 探测 / 文档与密钥检查）。
 - 判断规则一句话：会被启动 → `gateways/`；被手动执行 → `providers/`；跨供应商复用 → `tools/`。
