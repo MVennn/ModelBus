@@ -21,7 +21,7 @@ func foldBody() []byte {
 }
 
 func TestFoldOldToolOutputs(t *testing.T) {
-	out, moved, err := FoldOldToolOutputs(foldBody(), 2, 10)
+	out, moved, err := FoldOldToolOutputs(foldBody(), 2, 10, 0)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestFoldOldToolOutputsKeepsShort(t *testing.T) {
 		{"role":"user","content":"b"},
 		{"role":"user","content":"c"}
 	]}`)
-	out, moved, err := FoldOldToolOutputs(body, 1, 100)
+	out, moved, err := FoldOldToolOutputs(body, 1, 100, 0)
 	if err != nil || moved != 0 {
 		t.Fatalf("moved=%d err=%v, want 0/nil", moved, err)
 	}
@@ -61,7 +61,7 @@ func TestFoldOldToolOutputsKeepsShort(t *testing.T) {
 
 func TestFoldOldToolOutputsNoTools(t *testing.T) {
 	body := []byte(`{"messages":[{"role":"user","content":"hi"}]}`)
-	out, moved, err := FoldOldToolOutputs(body, 1, 10)
+	out, moved, err := FoldOldToolOutputs(body, 1, 10, 0)
 	if err != nil || moved != 0 || string(out) != string(body) {
 		t.Fatalf("moved=%d err=%v", moved, err)
 	}
@@ -69,7 +69,7 @@ func TestFoldOldToolOutputsNoTools(t *testing.T) {
 
 func TestFoldOldToolOutputsBadJSON(t *testing.T) {
 	body := []byte("{oops")
-	out, moved, err := FoldOldToolOutputs(body, 1, 10)
+	out, moved, err := FoldOldToolOutputs(body, 1, 10, 0)
 	if err == nil || moved != 0 || string(out) != string(body) {
 		t.Fatalf("want err and原样返回, got moved=%d err=%v", moved, err)
 	}
@@ -82,5 +82,16 @@ func TestShortToolPath(t *testing.T) {
 	long := strings.Repeat("x", 100) + "/tail.go"
 	if got := shortToolPath(long); len(got) > 64 {
 		t.Fatalf("too long: %d", len(got))
+	}
+}
+
+func TestFoldOldToolOutputsBlockAlign(t *testing.T) {
+	// foldBody 的 user 消息在 0/4/8，keepTurns=2 时 cut=4；
+	// block=8 把 cut 向下对齐到 0（本轮不折），block=4 时不改变 cut。
+	if _, moved, err := FoldOldToolOutputs(foldBody(), 2, 10, 8); err != nil || moved != 0 {
+		t.Fatalf("block=8: moved=%d err=%v, want moved=0", moved, err)
+	}
+	if _, moved, err := FoldOldToolOutputs(foldBody(), 2, 10, 4); err != nil || moved != 1 {
+		t.Fatalf("block=4: moved=%d err=%v, want moved=1", moved, err)
 	}
 }

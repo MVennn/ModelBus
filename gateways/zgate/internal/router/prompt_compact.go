@@ -21,7 +21,7 @@ type toolCallInfo struct {
 //
 // 只改 role=="tool" 消息的 content，其余字段不动；没有可折叠项或解析失败时原样返回。
 // 占位符带上工具名与文件路径，模型据此知道「这里原本是什么、需要时重读」。
-func FoldOldToolOutputs(body []byte, keepTurns, keepBytes int) ([]byte, int, error) {
+func FoldOldToolOutputs(body []byte, keepTurns, keepBytes, block int) ([]byte, int, error) {
 	if keepTurns < 0 {
 		keepTurns = 0
 	}
@@ -89,6 +89,9 @@ func FoldOldToolOutputs(body []byte, keepTurns, keepBytes int) ([]byte, int, err
 	cut := 0
 	if len(userIdx) > keepTurns {
 		cut = userIdx[len(userIdx)-keepTurns]
+	}
+	if block > 1 {
+		cut -= cut % block
 	}
 
 	// 3) 折叠

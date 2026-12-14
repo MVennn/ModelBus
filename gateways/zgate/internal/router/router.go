@@ -804,6 +804,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	// 代码审查类会话实测：331 KB 窗口里工具输出占 44–84%，而一次工具输出只在被读的那
 	// 一轮有用，之后每轮都重发。保留最近 ZGATE_PROMPT_FOLD_TURNS 轮（默认 3），更早的
 	// 压到 ZGATE_PROMPT_FOLD_BYTES 字节（默认 400），8 个最大会话窗口平均降 28.1%。
+	// ZGATE_PROMPT_FOLD_BLOCK>1 时切点按消息索引向下对齐到该块（每 N 条才前移），减少前缀缓存失效。
 	if isChat && len(body) > 0 && os.Getenv("ZGATE_PROMPT_FOLD") == "1" {
 		turns := 3
 		if v, err := strconv.Atoi(os.Getenv("ZGATE_PROMPT_FOLD_TURNS")); err == nil && v >= 0 {
@@ -813,7 +814,11 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		if v, err := strconv.Atoi(os.Getenv("ZGATE_PROMPT_FOLD_BYTES")); err == nil && v >= 0 {
 			keepBytes = v
 		}
-		if nb, folded, err := FoldOldToolOutputs(body, turns, keepBytes); err == nil && folded > 0 {
+		block := 0
+		if v, err := strconv.Atoi(os.Getenv("ZGATE_PROMPT_FOLD_BLOCK")); err == nil && v > 1 {
+			block = v
+		}
+		if nb, folded, err := FoldOldToolOutputs(body, turns, keepBytes, block); err == nil && folded > 0 {
 			s.log.Infof("[fold] tool_msgs=%d in=%d->%d", folded, len(body), len(nb))
 			body = nb
 		}
