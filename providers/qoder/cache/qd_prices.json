@@ -86,12 +86,6 @@
     "valley": 1.0,
     "off_peak": {}
   },
-  "Kimi-K2.8-Preview": {
-    "price": 0.8,
-    "peak": 0.8,
-    "valley": 0.8,
-    "off_peak": {}
-  },
   "MiniMax-M3.1-Flash": {
     "price": 0.1,
     "peak": 0.1,
