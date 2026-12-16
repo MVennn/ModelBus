@@ -7,8 +7,12 @@ package winproc
 
 import (
 	"io"
+	"os"
 	"os/exec"
+	"runtime"
+	"sort"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -24,9 +28,14 @@ type Process struct {
 }
 
 // Start launches exe in dir with args, wiring stdout/stderr to out/errOut.
-func Start(exe string, args []string, dir string, out, errOut io.Writer) (*Process, error) {
+// env adds or overrides child-only variables; the rest of zgate's environment
+// is inherited. An empty env leaves the child environment untouched.
+func Start(exe string, args []string, dir string, env map[string]string, out, errOut io.Writer) (*Process, error) {
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = dir
+	if len(env) > 0 {
+		cmd.Env = mergeEnv(os.Environ(), env)
+	}
 	cmd.Stdout = out
 	cmd.Stderr = errOut
 	p := &Process{cmd: cmd, done: make(chan struct{})}
@@ -38,6 +47,45 @@ func Start(exe string, args []string, dir string, out, errOut io.Writer) (*Proce
 		close(p.done)
 	}()
 	return p, nil
+}
+
+// mergeEnv returns base plus env overrides. On Windows variable names are
+// case-insensitive, so an override replaces every spelling found in base.
+// The result is ordered deterministically to keep tests and diagnostics stable.
+func mergeEnv(base []string, env map[string]string) []string {
+	keys := make([]string, 0, len(env))
+	for key := range env {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	out := make([]string, 0, len(base)+len(keys))
+	for _, kv := range base {
+		i := strings.IndexByte(kv, '=')
+		if i > 0 {
+			if _, ok := envValue(env, kv[:i]); ok {
+				continue
+			}
+		}
+		out = append(out, kv)
+	}
+	for _, key := range keys {
+		out = append(out, key+"="+env[key])
+	}
+	return out
+}
+
+func envValue(env map[string]string, key string) (string, bool) {
+	if value, ok := env[key]; ok {
+		return value, true
+	}
+	if runtime.GOOS == "windows" {
+		for name, value := range env {
+			if strings.EqualFold(name, key) {
+				return value, true
+			}
+		}
+	}
+	return "", false
 }
 
 // Pid is the child's process id (0 before start).

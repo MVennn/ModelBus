@@ -89,3 +89,21 @@ func TestReasoningGuardDefaults(t *testing.T) {
 		t.Fatalf("负数响应头容忍应保持关闭，got %d", hdrConfig.UpstreamHeaderTimeoutSec)
 	}
 }
+
+// workbuddy 的静默启动依赖这条配置真正落到 Child.Env：wb2api 启动时会调用
+// openBrowserAuto()，只有子进程环境里的 WB2A_NO_BROWSER 能把它关掉。
+func TestChildEnvJSONWiring(t *testing.T) {
+	raw := `{"children":{"workbuddy":{"exe":"wb2api.exe","env":{"WB2A_NO_BROWSER":"1"}}}}`
+	var c Config
+	if err := json.Unmarshal([]byte(raw), &c); err != nil {
+		t.Fatalf("解析失败：%v", err)
+	}
+	c.applyDefaults()
+	child, ok := c.Children["workbuddy"]
+	if !ok {
+		t.Fatal("workbuddy 子进程配置未解析出来")
+	}
+	if got := child.Env["WB2A_NO_BROWSER"]; got != "1" {
+		t.Fatalf("child.Env[WB2A_NO_BROWSER] = %q, want 1", got)
+	}
+}

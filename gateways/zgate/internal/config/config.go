@@ -44,6 +44,10 @@ type Child struct {
 	// Windows are local-time "HH:MM-HH:MM" ranges during which the child is
 	// treated as policy=always (sign-in / keepalive slots). Empty means never.
 	Windows []string `json:"windows"`
+	// Env adds or overrides environment variables for this child only. The rest
+	// of zgate's environment is inherited. Values are passed literally (no
+	// %VAR% expansion) and are not logged or exposed by /health.
+	Env map[string]string `json:"env,omitempty"`
 }
 
 // ReasoningGuard controls transparent re-drawing of chat SSE streams whose

@@ -249,7 +249,7 @@ func (s *Supervisor) startChild(k *kid, cfg config.Child) error {
 	}
 
 	s.log.Infof("启动子进程 %s: %s %v (cwd=%s)", k.name, cfg.Exe, cfg.Args, cfg.Cwd)
-	proc, err := winproc.Start(cfg.Exe, cfg.Args, cfg.Cwd, outFile, errFile)
+	proc, err := winproc.Start(cfg.Exe, cfg.Args, cfg.Cwd, cfg.Env, outFile, errFile)
 	if err != nil {
 		_ = outFile.Close()
 		_ = errFile.Close()

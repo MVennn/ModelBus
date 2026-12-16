@@ -21,6 +21,8 @@
 
 - fix(zgate/router): 推理泄漏检测补尾部残段与扣留回放 —— `detect()` 由 feed/finish 共用，流末尾不补齐空行的残段不再绕过（2026-12-14 实测泄漏即走这条路径）
 
+- fix(zgate): 子进程支持 `children.<name>.env`（以 zgate 环境为底逐键覆盖）；workbuddy 显式设置 `WB2A_NO_BROWSER=1`，zgate 拉起 wb2api 时不再自动弹出 Chrome 面板页。回退：移除该 env 键并走受控换版。
+
 - fix(zgate/router): 正文推理泄漏扣留 —— content 命中 `</think>`/`<|think` 等标记即扣留后续正文并按 503 触发客户端重试（docs/MODEL-STREAM.md §11）
 
 ### 未发版补记：2026-11-18 → 2026-12-09（24 提交，实测）

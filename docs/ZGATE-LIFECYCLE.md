@@ -25,6 +25,10 @@
 监听 `127.0.0.1:7871`；`zgate.json` 配 6 个 upstreams（OC / WB / QD / QW / GM / HJ）与 2 个按需拉起的 child：
 workbuddy `:7863`（health `/panel/`）、qoder `:8790`（health `/ping`），两者 policy 均为 `ondemand`、`idleSeconds=300`。
 
+每个 child 可用 `children.<name>.env`（字符串 map）增加或覆盖自己的环境变量；未写时完全继承 zgate 的环境。
+`workbuddy` 显式带 `WB2A_NO_BROWSER=1`：wb2api 启动后不会自动用默认浏览器打开面板页（只影响该子进程，不改用户浏览器）。
+env 在 `/admin/reload` 时随 child 配置进入内存，**下一次启动该子进程**才生效；已在运行的子进程不会被热改环境。值与其它凭据一样不写日志、不暴露在 `/health`。
+
 ---
 
 ## 1. 为什么不能在会话里直接拉起
