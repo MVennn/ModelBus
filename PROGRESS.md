@@ -4222,3 +4222,16 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 2026-12-14 根因补充：会话转录 291 条 user 消息里 266 条是 deep-ptc-state 的 delta 提醒 —— zgate fold 的 keepTurns 按 user 消息数计，cut 因此每步前移；任何「cut 单调前移」的切分摊到每请求≈新内容量 d，block 对齐的实测（854→1196）印证无收益；回退后 9 请求 ttl 均值 530、命中 99.2–99.8%。fold 边界优化到头，收尾。
 
 [[TASK_ALL_DONE]]
+
+## 2026-12-18 缓存命中选择「不改代码」：四候选逐条核实全部证伪
+
+- 触发：用户「根据结论进行优化」承接 12-18 只读分析（本会话命中 86%、网关 prefix cache）。
+- 逐条核实（均带代码/实测证据，结论=均不可安全落地）：
+  1. 调参/序列化稳定性：PROGRESS:4214/4218/4222 两次实测收尾（ttl 3219→879 停 2；block 854→1196 回退）；qoder_proxy.py:6930/7092 序列化字节差异 95%→8% 已收敛。再动=回归。
+  2. 预热覆盖：qoder_keepalive.py:66 默认关、:26-27 注释明确上游风控容忍度未知、需从小 INTERVAL 少会话起步观察 /health 遥测；改默认=线上行为大改+风控风险，属运维观察非安全代码改动。
+  3. 会话 key 粒度：qoder_session_cache.py:134-167 已是逐消息前缀 HMAC 链 + sort_keys=True 规范化 + scope HMAC 隔离；12-18 只读分析「完整 messages 纳入 key 含易变字段」系误判，代码本就是最细前缀粒度，无需改。
+  4. 身份缓存观测：qoder_accounts.py:808/1190 machine_id 落盘复用，与 prompt prefix cache 命中无关；加计数不提升命中率，属过度工程。
+- 决策：无安全且有效的代码改动可落地；强改会重蹈 12-14 两次回退。唯一可控项在行为层——保持会话连续、避免长间隔（本会话 46K 失分即 14 分钟停顿后的正常 TTL 过期）；减少运行中 system prompt 变更（教训 Lmx2majwo，repeat=true 已再更新）。
+- 本轮不碰任何 .py/.go、不改 env，仅沉淀决策与教训。
+
+[[TASK_ALL_DONE]]
