@@ -239,9 +239,11 @@ LOW_ORDER = [
     # classify 猜成 OC 的同名免费跳（OC 已整渠道隐藏，等于没兜底）。
     "messages:qwen:qwen3.8-max",
     "messages:qwen:qwen3.8-flash",   # Qwen：中文 / 长输出（AA 基准附近）
-    "chat:qoder:Qwen3.8-Flash",      # Qwen：Qoder 侧错峰免费（pf 0.0；白天 0.1×0.86≈0.086）。
-                                     # 与上一条同族，靠 MERGE_ACROSS_PROTOCOL 并成一条链：
-                                     # QD 首跳（免费）→ OC messages 跳（0.09）。
+    # 2026-12-21 用户口径：Qoder 只收录免费权益（is_free）/ 0 价型号与 DeepSeek 系。
+    # Qwen3.8-Flash 免费窗口已关（is_free=false），原 "chat:qoder:Qwen3.8-Flash" 撤掉；
+    # Qoder 的 DeepSeek 两款（is_free=false，按型号名命中 DeepSeek 系）收录：
+    "chat:qoder:DeepSeek-V4-Pro",
+    "chat:qoder:DeepSeek-Flash",
     "chat:cn:glm-5.3-flash",         # 智谱：工具调用稳（AA 993）
     "chat:cn:minimax-m3.1-flash",    # MiniMax：1M 上下文
     "chat:mimo-v2.6-flash",          # 小米：每积分最耐用（AA 1087）
@@ -1423,6 +1425,7 @@ def qd_prices() -> dict[str, dict]:
                     "peak": float(model.get("price_factor_peak") if model.get("price_factor_peak") is not None else price),
                     "valley": float(model.get("price_factor_valley") if model.get("price_factor_valley") is not None else price),
                     "off_peak": model.get("off_peak") or {},
+                    "is_free": bool(model.get("is_free")),
                 }
             if out:
                 _cache_qd_prices(out)
@@ -1935,6 +1938,29 @@ def base_of(channel: str, upstream: str | None = None) -> str:
     return CHANNEL_BASE.get(channel, OC_BASE)
 
 
+# 2026-12-21 用户口径：Qoder 只收录免费权益（is_free）/ 0 价型号，加 DeepSeek 系。
+# qoder_sync.in_scope() 用同一口径筛写入的 qoder: 种子；这里拦的是 alias 链里已有的 QD 跳
+# 与白名单补入项。两处一起改。
+QD_DEEPSEEK_HINTS = ("deepseek",)
+
+
+def qd_included(item: dict, qd: dict[str, dict]) -> bool:
+    """该条 hop 是否允许出现在统一收录里：只限 Qoder 的免费权益/0 价型号与 DeepSeek 系。"""
+    if str(item.get("channel") or "") != "QD":
+        return True
+    upstream = str(item.get("upstream") or "")
+    if any(hint in upstream.lower() for hint in QD_DEEPSEEK_HINTS):
+        return True
+    bare = _bare(upstream).lower()
+    for key, rec in (qd or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        if key.lower() == upstream.lower() or _bare(str(key)).lower() == bare:
+            price = rec.get("price")
+            return bool(rec.get("is_free")) or (price is not None and float(price) <= 0)
+    return False
+
+
 def family_entries(items: list[dict], wb: dict, qd: dict, slot: str) -> list[dict]:
     """Collapse one entry per (model, protocol), merging channels by price.
 
@@ -1948,6 +1974,8 @@ def family_entries(items: list[dict], wb: dict, qd: dict, slot: str) -> list[dic
     """
     families: dict[tuple[str, str], dict[str, dict]] = {}
     for item in items:
+        if not qd_included(item, qd):
+            continue
         _CHANNEL_ITEMS[item["channel"]] = _CHANNEL_ITEMS.get(item["channel"], 0) + 1
         price = item.get("price")
         if price is None:
@@ -2642,7 +2670,7 @@ def main() -> int:
     # 白名单是权威：名单点名但当前配置里没有的型号，从价格源补一条候选。
     # 不补的话「把 hy4std 提进主力」这类改动永远只改名单、不产条目。
     # 比对口径分两种：
-    #   · 白名单显式写了渠道（`chat:qoder:Qwen3.8-Flash`、`chat:cn:hy3`）→ 按
+    #   · 白名单显式写了渠道（`chat:qoder:Qwen3.8-Max`、`chat:cn:hy3`）→ 按
     #     (渠道, 裸名) 比。同一 upstream 名在不同渠道是不同的跳，只按裸名比会把新
     #     渠道的跳当重复丢掉 —— 2026-11-06 Qoder 免费 qwen3.8-flash 就是这样被吞的。
     #   · 没写渠道（`chat:Qwen3.8-Max`）→ 仍按裸名比：classify 只能猜 OC，会和

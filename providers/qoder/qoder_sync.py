@@ -34,6 +34,8 @@ Usage
 
 Notes
 -----
+* 2026-12-21 用户口径：只收录免费权益（is_free）/ 0 价型号与 DeepSeek 系（in_scope()）。
+  tools/model_alias.py 的 qd_included() 同口径过滤存量 alias 链；两处一起改。
 * The host hot-reloads provider_config.json (~1s polling); no restart is needed.
 * Probe results are a separate concern: `qoder_probe.py` tests the exact
   body the host sends and writes `qoder_probe.json`. `--probe-file` keeps only
@@ -159,6 +161,23 @@ def model_price(model: dict) -> float | None:
         return None
 
 
+# 2026-12-21 用户口径：Qoder 只收录「免费权益（is_free）或 0 价」的型号，加 DeepSeek 系。
+# tools/model_alias.py 的 qd_included() 用同一口径过滤已有 alias 链里的 QD 跳；两处一起改。
+QODER_SCOPE_FREE_OR_DEEPSEEK = True
+QODER_DEEPSEEK_HINTS = ("deepseek",)
+
+
+def in_scope(model: dict) -> bool:
+    """Qoder 型号是否在 ModelBus 收录范围：免费权益/0 价，或 DeepSeek 系。"""
+    if not QODER_SCOPE_FREE_OR_DEEPSEEK:
+        return True
+    ident = " ".join(str(model.get(k) or "") for k in ("id", "name", "upstream_key")).lower()
+    if any(hint in ident for hint in QODER_DEEPSEEK_HINTS):
+        return True
+    price = model_price(model)
+    return bool(model.get("is_free")) or (price is not None and price <= 0)
+
+
 def select_models(models: list[dict], max_price: float) -> tuple[list[dict], list[str]]:
     picked: list[dict] = []
     skipped: list[str] = []
@@ -172,6 +191,9 @@ def select_models(models: list[dict], max_price: float) -> tuple[list[dict], lis
         upstream_key = str(model.get("upstream_key") or "").strip().lower()
         if model_id.lower() in ROUTING_ALIASES or upstream_key in ROUTING_ALIASES:
             skipped.append(f"{model_id} (routing alias)")
+            continue
+        if not in_scope(model):
+            skipped.append(f"{model_id} (out of Qoder scope: free/DeepSeek only)")
             continue
         if model.get("enabled") is False:
             skipped.append(f"{model_id} (disabled upstream)")
@@ -409,7 +431,11 @@ def main() -> int:
                 skipped.append(f"{model_id} (probe {status or 'not probed'})")
         models = kept
     if not models:
-        raise SystemExit("Qoder 清单里没有可写入的模型")
+        detail = "；".join(skipped[:6])
+        raise SystemExit(
+            "Qoder 清单里没有可写入的模型（只收录免费权益/0 价与 DeepSeek）"
+            + (f"：{detail}" if detail else "")
+        )
 
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if args.separate:

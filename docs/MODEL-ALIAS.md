@@ -272,6 +272,14 @@ DeepSeek-4.1-Flash 1. WB cn → 2. OC 直连 → 3. OC @机场 → 4. QW 直连
 
 ### 3.2 白名单显式渠道 + 跨协议合并：Qoder Qwen3.8-Flash（2026-11-06）
 
+> **2026-12-21 口径更新（现行）**：Qoder 只收录免费权益（`is_free`）/ 0 价型号与
+> DeepSeek 系（`model_alias.qd_included` / `qoder_sync.in_scope`）。`Qwen3.8-Flash`
+> 的 `is_free` 现为 false、免费窗口已关，`LOW_ORDER` 的 `chat:qoder:Qwen3.8-Flash`
+> 已删、QD 跳撤掉，链只剩 QW 首跳（0.0）→ 落免费组。新口径下 Qoder 在别名表里只剩
+> `Qwen3.8-Max`（免费权益）的 QD 跳；Qoder 的 DeepSeek 两款（`DeepSeek-V4-Pro`、
+> `DeepSeek-Flash`）已进白名单，探活通过后才显示（当前账号 disabled，暂未收录）。
+> 下面是 2026-11-06/19 的历史实测；末段「回退」保留作历史，现行口径见上。
+
 > **时效（2026-11-06 23:59 复核）**：免费窗口已经关闭。`/v1/models` 从
 > `price 0.0 / valley 0.0` 变成 `price 0.04 / peak 0.1 / valley 0.04`（`is_free` 仍是
 > `true`，字段自相矛盾），实测 `usage.billable` 从 `false` 变 `true`、`credits`

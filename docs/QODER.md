@@ -88,6 +88,13 @@ Qoder 现在由 `gateways/zgate` 以 `always` 策略托管（见 [MAINTENANCE.md
 
 `--separate` 才写独立的 `qoder` provider（旧模式，bare model id）。
 
+> **2026-12-21 用户口径（现行收录范围）**：Qoder 只收录**免费权益（`is_free`）/ 0 价**
+> 与 **DeepSeek 系**（`qoder_sync.in_scope` 与 `model_alias.qd_included` 同口径，两处一起改）。
+> 当时 hub 的 `/v1/models` 有 CN 15 条、INTL 19 条全部 `enabled=false`（上游 403 code 112，
+> 需购买套餐）—— 范围内的是 `Qwen3.8-Max`（`is_free=true`）与 `DeepSeek-V4-Pro` / `DeepSeek-Flash`；
+> `GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`Qwen3.8-Flash` 等不再经 Qoder 收录（别名表里它们的 QD 跳已撤）。
+> DeepSeek 两款在白名单里，但要等探活通过才会出现在 `model-alias-map.json`（账号 disabled 期间不会出现）。
+
 > **时效（2026-11-07 00:00 复核）**：下表是 2026-10-23 的快照。当前 `/v1/models` 已
 > 返回 12 条，分组也早从四组并成三组（主力 / 免费 / 省钱）。现役状态一律以
 > `~/.zcode/v2/model-alias-map.json` 为准，本表只作历史依据。

@@ -3,7 +3,8 @@
     "price": 0.3,
     "peak": 0.3,
     "valley": 0.3,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "Qwen3.8-Max": {
     "price": 0.5,
@@ -20,7 +21,8 @@
       "description": "错峰时段4折优惠（10 PM-8 AM UTC+8）",
       "description_en": "Off-Peak 60% off (10 PM-8 AM UTC+8)",
       "link": "https://docs.qoder.cn/product-overview/qwen-3-7-series-model-staggering-discount"
-    }
+    },
+    "is_free": true
   },
   "Qwen3.8-Flash": {
     "price": 0.1,
@@ -37,7 +39,8 @@
       "description": "错峰时段4折优惠（10 PM-8 AM UTC+8）",
       "description_en": "Off-Peak 60% off (10 PM-8 AM UTC+8)",
       "link": "https://docs.qoder.cn/product-overview/qwen-3-7-series-model-staggering-discount"
-    }
+    },
+    "is_free": false
   },
   "Qwen4-Max": {
     "price": 0.4,
@@ -54,72 +57,84 @@
       "description": "错峰时段2折优惠（10 PM-8 AM UTC+8）",
       "description_en": "Off-Peak 80% off (10 PM-8 AM UTC+8)",
       "link": "https://docs.qoder.cn/product-overview/qwen-3-7-series-model-staggering-discount"
-    }
+    },
+    "is_free": false
   },
   "DeepSeek-V4-Pro": {
     "price": 0.5,
     "peak": 0.5,
     "valley": 0.5,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "DeepSeek-Flash": {
     "price": 0.1,
     "peak": 0.1,
     "valley": 0.1,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "GLM-5.3": {
     "price": 0.8,
     "peak": 0.8,
     "valley": 0.8,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "GLM-5.3-Flash": {
     "price": 0.1,
     "peak": 0.1,
     "valley": 0.1,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "Kimi-K3.1-Pro": {
     "price": 1.0,
     "peak": 1.0,
     "valley": 1.0,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "MiniMax-M3.1-Flash": {
     "price": 0.1,
     "peak": 0.1,
     "valley": 0.1,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "Fast": {
     "price": 0.6,
     "peak": 0.6,
     "valley": 0.6,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "MiniMax-M4": {
-    "price": 0.16,
+    "price": 0.2,
     "peak": 0.2,
-    "valley": 0.16,
-    "off_peak": {}
+    "valley": 0.2,
+    "off_peak": {},
+    "is_free": false
   },
   "Step-5": {
     "price": 0.18,
     "peak": 0.3,
     "valley": 0.18,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "GLM-5.4": {
     "price": 0.8,
     "peak": 0.8,
     "valley": 0.8,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   },
   "MiMo-V2.6-Pro": {
     "price": 0.1,
     "peak": 0.1,
     "valley": 0.1,
-    "off_peak": {}
+    "off_peak": {},
+    "is_free": false
   }
 }

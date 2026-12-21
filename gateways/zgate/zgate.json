@@ -68,14 +68,14 @@
     "workbuddy": {
       "policy": "ondemand",
       "idleSeconds": 300,
-      "windows": ["08:58-09:15", "09:58-10:15", "20:58-21:15", "21:58-22:15"],
+      "windows": ["08:58-09:15", "09:58-10:15", "11:57-12:12", "20:58-21:15", "21:58-22:15"],
       "exe": "../upstream/workbuddy/wb2api.exe",
       "args": ["-config", "../upstream/workbuddy/config.json"],
       "env": { "WB2A_NO_BROWSER": "1" },
       "cwd": "../upstream/workbuddy",
       "port": 7863,
       "health": "http://127.0.0.1:7863/panel/",
-      "startTimeoutSeconds": 30
+      "startTimeoutSeconds": 90
     },
     "qoder": {
       "policy": "ondemand",

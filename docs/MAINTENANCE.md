@@ -295,8 +295,13 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 
 | 子进程 | 默认窗口（本地时间） | 对应上游任务 |
 |---|---|---|
-| WorkBuddy | `08:58-09:15`、`09:58-10:15`、`20:58-21:15`、`21:58-22:15` | 签到 9/21 点、活跃 10 点、token 保活 22 点 |
+| WorkBuddy | `08:58-09:15`、`09:58-10:15`、`11:57-12:12`、`20:58-21:15`、`21:58-22:15` | 签到 9/21 点、活跃 10 点、token 保活 22 点、12:00 模型同步 |
 | Qoder | `08:58-09:15`、`20:58-21:15`、`21:58-22:15` | 签到 9/21 点、保活 22 点 |
+
+> `11:57-12:12` 是给每天 12:00 的「ModelBus 模型同步」留的：`sync-models.ps1` 的 WorkBuddy 两段直连
+> `127.0.0.1:7863`（不走 zgate 路由），而 `ondemand` 子进程空闲 300 秒就被回收，不会自己回来。
+> 2026-12-18、2026-12-21 两次 12:00 的「WorkBuddy 价格表 / WorkBuddy 写配置」exit=1 都是
+> 回收后直连 `ConnectionRefusedError`；窗口内 zgate 把 WB 当作常驻并提前唤醒，不要删这条窗口。
 
 策略与窗口写在 `gateways/zgate/zgate.json`，改完用 `zgate.exe reload` 热加载
 （新增子进程、监听地址、alias map 路径仍要重启；上游 base / 凭据可在 reload 里热加载）。

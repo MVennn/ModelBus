@@ -6,8 +6,10 @@
 只按「裸型号名」去重，Qwen3.8-Flash 已被 OC 的 messages 条目占位，于是 QD 那条
 免费跳被静默吞掉 —— 名单写了等于没写。
 
-时效：Qoder 的免费窗口在 2026-11-06 23:59 前后关闭（price_factor 0.0 → 0.04，
-usage.billable false → true），但仍比 OC 的 0.09 便宜，所以链首继续是 QD。
+时效：2026-12-21 用户口径改窄 —— Qoder 只收录免费权益（is_free）/ 0 价型号
+与 DeepSeek 系（model_alias.qd_included / qoder_sync.in_scope）。Qwen3.8-Flash
+的免费窗口已关（is_free=false），QD 跳已撤，只剩 QW 首跳（0.0）；下面两条
+硬约束只对仍在收录范围的 QD 条目（如 Qwen3.8-Max）生效。
 
 两条硬约束：
 1. 白名单里显式写了渠道前缀（chat:qoder:…）的条目必须带 explicit_channel，
@@ -76,13 +78,12 @@ class QwenFlashChainTest(unittest.TestCase):
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             self.hidden_channels = set()
 
-    def test_qw_leads_and_qd_follows(self) -> None:
-        """链首必须是 QW（千问官方预付额度），QD 只能跟在后面。
+    def test_qw_leads_and_qd_only_if_free(self) -> None:
+        """链首必须是 QW（千问官方预付额度）；QD 跳只在免费权益/0 价或 DeepSeek 系时存在。
 
-        2026-11-19 实测：QD 只在 08:58-09:15 / 20:58-21:15 / 21:58-22:15 三个窗口内
-        真能回包，窗口外排队 90s 起（403/10605 isQueued），等它期间网关已经给客户端
-        交了 200 空正文，QW 兜底轮不到。QW 是每模型 1M tokens 试用池（边际单价 0）
-        且秒回，所以见 QW_FIRST_MODELS。
+        2026-12-21 口径：Qoder 只收录免费权益（is_free）/ 0 价与 DeepSeek。Qwen3.8-Flash
+        的免费窗口已关（is_free=false），QD 跳已撤，链只剩 QW 首跳（0.0），不得残留 QD。
+        若将来它重新免费（is_free/0 价），QD 跳可以回来 —— 期望值直接按 qd_prices 记录判。
         """
         entry = self.models.get("Qwen-3.8-Flash")
         if entry is None:
@@ -93,9 +94,15 @@ class QwenFlashChainTest(unittest.TestCase):
         self.assertEqual(head.get("channel"), "QW", f"链首不是 QW：{head}")
         self.assertEqual(head.get("protocol"), "messages", f"QW 跳必须是 messages：{head}")
         self.assertEqual(head.get("price"), 0.0, f"QW 跳在预付额度内应记 0 价：{head}")
-        self.assertTrue(
+        qd = ma.qd_prices()
+        rec = qd.get("Qwen3.8-Flash")
+        expected_qd = isinstance(rec, dict) and (
+            bool(rec.get("is_free")) or float(rec.get("price") or 0) <= 0
+        )
+        self.assertEqual(
             any(hop.get("channel") == "QD" for hop in chain),
-            f"QW 之后没有 QD 兜底跳：{chain}",
+            expected_qd,
+            f"QD 跳与免费/DeepSeek 口径不一致（is_free={rec.get('is_free') if isinstance(rec, dict) else None}）：{chain}",
         )
 
     def test_no_duplicate_display_name(self) -> None:

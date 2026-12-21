@@ -352,7 +352,8 @@ schtasks /query /tn "ModelBus-zgate-watchdog" /fo LIST
 | WorkBuddy 冷启动失败 | 看 `%LOCALAPPDATA%\ZCodeGateway\workbuddy.stderr.log`；确认 `gateways/upstream/workbuddy/wb2api.exe` 与 `config.json` 存在（clone 整目录被 `.gitignore` 排除，**克隆后不会自带**，重建见 [MAINTENANCE.md](MAINTENANCE.md) §8.4） |
 | Qoder 冷启动失败 | 看 `%LOCALAPPDATA%\ZCodeGateway\qoder.stderr.log`；确认 `python` 在 PATH、`gateways/upstream/qoder/` 完整 |
 | 端口被占但健康检查不通 | zgate 会拒绝重复启动并报「端口被占用且健康检查不通」；先清掉占用进程 |
-| 子进程老是退出 | 默认 `ondemand` 模式下 WB 空闲 15 分钟会被回收，这是正常行为；不是「挂了」 |
+| 子进程老是退出 | 默认 `ondemand` 模式下 WB 空闲 300 秒（`idleSeconds`）会被回收，这是正常行为；不是「挂了」。12:00 的模型同步靠 WB 的 `11:57-12:12` 窗口兜底（见 [MAINTENANCE.md](MAINTENANCE.md) §8），删窗后同步的 WorkBuddy 两段会直连 7863 被拒 |
+| 12:00 同步报「WorkBuddy 价格表 / WorkBuddy 写配置」exit=1（`ConnectionRefusedError` 7863） | WB 是按需子进程，被空闲回收后直连 7863 会被拒；确认 `zgate.json` 的 workbuddy `windows` 含 `11:57-12:12` 并已 `/admin/reload`。手动重跑前先经 zgate 发一次请求把 WB 唤醒 |
 | `status` 的 Provider 段显示 key 缺失 | 三组没指向 7871，或 provider 里没有 apiKey：重跑 `python tools/model_alias.py --slot auto --apply`，或检查 `ZCODE_PERSONAL_PROVIDER_CONFIG_FILE` |
 | 想彻底回到手动 | `Disable-ScheduledTask ModelBus-zgate-watchdog` 停用现行自启（`zgate.exe uninstall` 只移旧快捷方式）；网关仍可用 `gateways/upstream/workbuddy/run.bat`、Qoder 用 `start-qoder-proxy.bat` 单独起 |
 
