@@ -88,11 +88,11 @@ class InheritEffortsTest(unittest.TestCase):
         self.assertNotIn("reasoningLevel", picked["Brand-New"].get("optionSpecs") or {})
 
     def test_decorative_channel_drops_unusable_levels(self):
-        # 装饰渠道（GM 中转）不在档位渠道表里、map 又是空的：不回写档位，
-        # 免得 GUI 摆一个永远发不出去的下拉（用任意 id，GM 已无收录型号）。
+        # 装饰渠道（不在档位渠道表且 map 为空）：不回写档位，
+        # 免得 GUI 摆一个永远发不出去的下拉（用已退役的历史渠道占位 LEGACY 复刻）。
         cfg = _cfg(_rule("Decorative", ["disabled", "low"]))
-        entries = [_entry("Decorative", "gm:unlisted", "gm:unlisted",
-                          channel="GM", protocol="messages")]
+        entries = [_entry("Decorative", "legacy:unlisted", "legacy:unlisted",
+                          channel="LEGACY", protocol="messages")]
         old = {str(r["modelId"]): r["config"] for r in cfg["config"]["modelConfigRules"]["providerModelRules"]}
         picked = A.pick_rule_config(entries, cfg, old)
         self.assertNotIn("reasoningLevel", picked["Decorative"].get("optionSpecs") or {})
@@ -127,7 +127,7 @@ class NonChatEffortTest(unittest.TestCase):
             ["disabled", "low", "medium", "high"],
             '{"extra_body": {"google": {"thinking_config": {"thinking_budget": 4096}}}}',
         )
-        entry = {"channel": "GM", "protocol": "chat"}
+        entry = {"channel": "LEGACY", "protocol": "chat"}
         A._enforce_non_chat_effort(cfg, entry)
         self.assertEqual(cfg["optionSpecs"]["reasoningLevel"]["values"],
                          ["disabled", "low", "medium", "high"])
@@ -135,14 +135,14 @@ class NonChatEffortTest(unittest.TestCase):
     def test_dead_effort_is_blanked(self):
         # 既不在能力表、又没有表达式 = 空头下拉，必须去掉
         cfg = self._cfg_with(["low", "high"], "{}")
-        A._enforce_non_chat_effort(cfg, {"channel": "GM", "protocol": "chat"})
+        A._enforce_non_chat_effort(cfg, {"channel": "LEGACY", "protocol": "chat"})
         self.assertEqual(cfg["optionSpecs"]["reasoningLevel"], {"map": "{}"})
 
     def test_effort_is_live_needs_a_real_expression(self):
         self.assertTrue(A._effort_is_live({"channel": "WB"}, {"values": ["low"]}))
-        self.assertFalse(A._effort_is_live({"channel": "GM"}, {"values": ["low"], "map": "{}"}))
-        self.assertFalse(A._effort_is_live({"channel": "GM"}, {"values": ["low"]}))
-        self.assertTrue(A._effort_is_live({"channel": "GM"}, {"values": ["low"], "map": '{"a": 1}'}))
+        self.assertFalse(A._effort_is_live({"channel": "LEGACY"}, {"values": ["low"], "map": "{}"}))
+        self.assertFalse(A._effort_is_live({"channel": "LEGACY"}, {"values": ["low"]}))
+        self.assertTrue(A._effort_is_live({"channel": "LEGACY"}, {"values": ["low"], "map": '{"a": 1}'}))
 
 
 class DriftGateTest(unittest.TestCase):
@@ -196,7 +196,7 @@ class DriftGateSnapshotTest(unittest.TestCase):
                   for r in A.model_rules(work)}
         old_rules = {str(r["modelId"]): copy.deepcopy(r.get("config") or {})
                      for r in A.model_rules(work)}
-        A._inherit_efforts(old_rules["Beam"], {"name": "Beam", "channel": "GM"},
+        A._inherit_efforts(old_rules["Beam"], {"name": "Beam", "channel": "QD"},
                            old_rules, [], False)
         self.assertEqual(landed["Beam"], ["low", "high"])
 

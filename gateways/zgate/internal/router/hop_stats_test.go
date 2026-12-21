@@ -135,8 +135,8 @@ func TestTimeoutCooldownFor(t *testing.T) {
 		{"负数不冷却", -1, 0},
 	}
 	for _, c := range cases {
-		srv.Config().ChannelPolicy = map[string]config.ChannelPolicy{"GM": {TimeoutCooldownSeconds: c.v}}
-		if got := srv.timeoutCooldownFor("GM"); got != c.want {
+		srv.Config().ChannelPolicy = map[string]config.ChannelPolicy{"CH_A": {TimeoutCooldownSeconds: c.v}}
+		if got := srv.timeoutCooldownFor("CH_A"); got != c.want {
 			t.Fatalf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}

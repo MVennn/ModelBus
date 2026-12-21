@@ -574,7 +574,7 @@ python tools/model_alias.py --check --arena --scores \
 | rank | 渠道 | 语义 |
 |---|---|---|
 | 0 | WB | 额度优先消费，固定链首，不看价格；`WB_FIRST_CHANNELS` 另做硬保护 |
-| 1 | OC / QD / GM / HJ | 平价付费档，同档内按价格排 |
+| 1 | OC / QD | 平价付费档，同档内按价格排（GM / HJ 已于 2026-12-21 移除） |
 | 2 | QW | 一年期预付额度，排在所有付费跳之后（原 `TAIL_HOPS` 的等价表达） |
 | 4 | 未登记渠道 | `CHANNEL_RANK_DEFAULT` |
 

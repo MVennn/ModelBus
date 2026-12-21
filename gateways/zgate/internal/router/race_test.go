@@ -152,8 +152,8 @@ func TestPeekFirstContentTimesOutOnSilentStream(t *testing.T) {
 // 「清冷却 → 再撞 429 → 再清」的死循环，2026-11-10 实测把整条链打成连片 502。
 func TestSilenceCoolingClearedButRealCoolingKept(t *testing.T) {
 	s := &Server{cool: map[string]time.Time{}, silence: map[string]time.Time{}}
-	silentHop := alias.Hop{Channel: "GM", Upstream: "gm-hop-c"}
-	limitedHop := alias.Hop{Channel: "GM", Upstream: "gm-hop-a"}
+	silentHop := alias.Hop{Channel: "CH_A", Upstream: "cha-hop-c"}
+	limitedHop := alias.Hop{Channel: "CH_A", Upstream: "cha-hop-a"}
 
 	s.markSilence(silentHop, time.Minute)
 	s.markCoolingFor(limitedHop, time.Minute)
@@ -179,10 +179,10 @@ func TestSilenceCoolingClearedButRealCoolingKept(t *testing.T) {
 // 第二次请求的首字是 2 秒还是 15 秒，所以用断言钉死。
 func TestRankedChainPrefersProvenFastHop(t *testing.T) {
 	chain := []alias.Hop{
-		{Channel: "GM", Upstream: "gm-hop-a"},
-		{Channel: "GM", Upstream: "gm-hop-c"},
-		{Channel: "GM", Upstream: "gm-hop-d"},
-		{Channel: "GM", Upstream: "gm-hop-e"},
+		{Channel: "CH_A", Upstream: "cha-hop-a"},
+		{Channel: "CH_A", Upstream: "cha-hop-c"},
+		{Channel: "CH_A", Upstream: "cha-hop-d"},
+		{Channel: "CH_A", Upstream: "cha-hop-e"},
 	}
 	s := &Server{raceStat: map[string]hopStatSnap{
 		hopKeyForLog(chain[0]): {FirstBlockMs: 0, Verdict: "Service Unavailable 503"},
@@ -206,8 +206,8 @@ func TestRankedChainPrefersProvenFastHop(t *testing.T) {
 // 两个都有实测首块时，快的那个必须排在前面。
 func TestRankedChainOrdersProvenHopsByLatency(t *testing.T) {
 	chain := []alias.Hop{
-		{Channel: "GM", Upstream: "gm-hop-d"},
-		{Channel: "GM", Upstream: "gm-hop-e"},
+		{Channel: "CH_A", Upstream: "cha-hop-d"},
+		{Channel: "CH_A", Upstream: "cha-hop-e"},
 	}
 	s := &Server{raceStat: map[string]hopStatSnap{
 		hopKeyForLog(chain[0]): {FirstBlockMs: 2910, Verdict: "ok"},
@@ -223,9 +223,9 @@ func TestRankedChainOrdersProvenHopsByLatency(t *testing.T) {
 // 成功观测超过 1 小时也要重测，否则一次 503 就能把 3.8 永久压到最后。
 func TestRankedChainRetriesStaleObservations(t *testing.T) {
 	chain := []alias.Hop{
-		{Channel: "GM", Upstream: "gm-hop-a"},
-		{Channel: "GM", Upstream: "gm-hop-b"},
-		{Channel: "GM", Upstream: "gm-hop-c"},
+		{Channel: "CH_A", Upstream: "cha-hop-a"},
+		{Channel: "CH_A", Upstream: "cha-hop-b"},
+		{Channel: "CH_A", Upstream: "cha-hop-c"},
 	}
 	now := time.Now()
 	k38 := hopKeyForLog(chain[0])

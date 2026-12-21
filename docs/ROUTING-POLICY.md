@@ -35,7 +35,7 @@
 | `authFailCooldownHours` | 被尝试的那一跳 | key 失效类 403 → 整渠道停多久 |
 
 **为什么改**：原来 `racePolicyFor` 读 `Chain[0]`，一条链上只有链首渠道说了算，于是「给 OC / QD / WB 补策略」在当时等于白补（配了也读不到）。改成逐跳聚合之后，任意混合链
-（例：GM 慢 + HJ 快）不必再为每个组合手工建模型，链自己就能得到「慢的那跳并排问快的那跳」。
+（例：OC 慢 + QD 快）不必再为每个组合手工建模型，链自己就能得到「慢的那跳并排问快的那跳」。
 
 旧五条件（每跳都必须在 `channelPolicy` 里、每跳 proto 都必须是 chat、链首必须有 hedge/firstBlock）也一并取消：
 缺配的渠道只是拿不到对冲节奏，不再让整条链退回串行。串行仍然会发生，但只在**真的没人要求对冲**时发生，
@@ -95,7 +95,7 @@
 
 | 现象 | 判定 | 处理 | /health.upstream |
 |---|---|---|---|
-| 503 / 529 且正文含 high demand / 需求量较大 / spikes in demand / 请稍后再试 | `busyExhausted` | 只跳这一跳、短冷却 `busyCooldownSeconds`（GM=10s），**不整渠道禁用**，换下一跳而不是直接 502 | `busy` / `busy_skipped` |
+| 503 / 529 且正文含 high demand / 需求量较大 / spikes in demand / 请稍后再试 | `busyExhausted` | 只跳这一跳、短冷却 `busyCooldownSeconds`（历史值 GM=10s；GM 已移除），**不整渠道禁用**，换下一跳而不是直接 502 | `busy` / `busy_skipped` |
 | 400 且正文含 thinking_level / thinking_config | `invalidThinkingParam` | 剥掉 `reasoning_effort` / `thinking` / `thinking_budget` / `thinking_level` 与 `extra_body.google.thinking_config`，**同跳重发一次** | `thinking_strip` |
 | SSE 流结束，却没见到非 null 的 `finish_reason` 或 `[DONE]` | `streamTracker.finished` | 补一帧 `finish_reason:"error"` + `error.type=upstream_truncated` + `data: [DONE]`，让客户端知道是断了而不是说完了 | `truncated_streams` |
 | SSE 正文里出现全角竖线 U+FF5C 的 DSML 标记（`<｜DSML｜invoke>` / `<｜DSML｜calls>`） | `dsmlFilter` | 命中后的正文扣留不转发（别让它进上下文），流尾补 `finish_reason:"error"` + `error.type=upstream_tool_call_as_text` + `data: [DONE]`；**不还原 tool_calls** —— 实测上游只漏出 parameter 段和闭合标签，开标签被吞，按猜的格式造调用会拿错参数执行工具 | `dsml_text_calls` |
@@ -179,15 +179,15 @@
 
 ---
 
-## 8. 当前各渠道实际值（2026-11-10 深夜，`zgate.json`）
+## 8. 历史各渠道实际值（2026-11-10 深夜，`zgate.json`；GM / HJ 已于 2026-12-21 移除，现役只有 WB / OC / QD / QW）
 
 | 渠道 | soft | silence | rate | firstBlock | hedge | maxParallel | headerTimeout | 依据 |
 |---|---|---|---|---|---|---|---|---|
 | WB | 0 | 0 | 0 | 0 | 18000 | 2 | 0 | 有 4 个单跳模型 → 软冷却必须 0；18s 只造福多跳链 |
 | OC | 60 | 20 | -1 | 0 | 0 | 2 | 0 | 唯一从不单跳的渠道（11 条多跳），可以放心冷却 |
 | QD | 0 | 20 | -1 | 0 | 0 | 2 | 0 | 有 Qwen-3.8-Max 单跳 → 软冷却必须 0 |
-| GM | — | 0 | — | 0 | 0 | — | -1 | 11-11 10:35 起改**单发串行**：三个对冲字段全部归零，一次只发一跳、失败才换下一跳（用户口径：不并发、不浪费资格、等上游下判决）。3.8 实测首字 127.5s 仍能成功返回，本地按时间判死会把它误杀成 504。10:47 冷却再收紧 soft 60→15、busy 20→10，见 §8.2。11:03 再补 `timeoutCooldownSeconds: 20`（504 不再冷藏 5 分钟）与 `retry500Once: true`（500 同跳重试一次）。**11-25**：`Gemini-4-Hydrogen` / odyfree 线路已移除，GM 渠道现无在役模型；`channelPolicy.GM` 已从 zgate.json 删除，但 `upstreams.GM` 仍保留作兜底（`base=https://catiecli.sukaka.top/v1, keyEnv=GEMINI_API_KEY`，2026-11-26 实测） |
-| HJ | — | — | — | — | — | — | -1 | 单跳直连，只关看门狗 |
+| GM（已移除 2026-12-21） | — | 0 | — | 0 | 0 | — | -1 | 11-11 10:35 起改**单发串行**：三个对冲字段全部归零，一次只发一跳、失败才换下一跳（用户口径：不并发、不浪费资格、等上游下判决）。3.8 实测首字 127.5s 仍能成功返回，本地按时间判死会把它误杀成 504。10:47 冷却再收紧 soft 60→15、busy 20→10，见 §8.2。11:03 再补 `timeoutCooldownSeconds: 20`（504 不再冷藏 5 分钟）与 `retry500Once: true`（500 同跳重试一次）。**11-25**：`Gemini-4-Hydrogen` / odyfree 线路已移除，GM 渠道现无在役模型；`channelPolicy.GM` 已从 zgate.json 删除，2026-11-26 时 `upstreams.GM` 尚留作兜底，该渠道已于 2026-12-21 整体移除 |
+| HJ（已移除 2026-12-21） | — | — | — | — | — | — | -1 | 单跳直连，只关看门狗 |
 | QW | 未配 | 未配 | 未配 | 未配 | 未配 | 未配 | 未配 | QW 只当链尾且协议不同 → 永不走竞速 |
 
 全局：`upstreamHeaderTimeoutSec` 45、`chainBudgetSec` **-1（不限）**、`earlyCommitMs` 未写（生效 8000ms / 10s）。
@@ -207,7 +207,7 @@
 
 代价（已知且接受）：上游若真的挂死，请求会一直挂着直到客户端自己断开；`/health.race.hops` 不记录串行跳的首字耗时（该计数只在竞速路径里埋），想量 3.8 的分布要看日志的 `(1/7)` 到首帧时间。
 
-### 8.2 3.8 优先的冷却账（2026-11-11 10:47；GM 渠道 2026-11-25 起退役，本节为历史值——现役 channelPolicy 只有 WB/OC/QD/HJ，以 `zgate.json` 现读为准）
+### 8.2 3.8 优先的冷却账（2026-11-11 10:47；GM 渠道 2026-11-25 起退役，本节为历史值——现役 channelPolicy 只有 WB/OC/QD/QW，以 `zgate.json` 现读为准）
 
 用户口径：AIS 按**次**计费（不是 token）、优先 3.8、兜底只是兜底。在这个口径下「冷却」就是
 **强制降级期** —— 冷却表命中时 `attemptChain` 直接 `fail("冷却中")` 换下一跳，这几秒到几分钟里
@@ -218,14 +218,14 @@
 | 503 / 529 忙 | **10s**（`busyCooldownSeconds`） | 不试，直接用 3.7 |
 | 其他 5xx | **15s**（`softCooldownSeconds`） | 不试，直接用 3.7 |
 | 429 | 45s（常量 `rateLimitCooldown`） | 先就地退避 700ms 重试同跳一次，仍 429 才冷藏并换跳 |
-| 504 | **20s**（`timeoutCooldownSeconds`，GM 已配；不配时仍是常量 5min 兜底） | 20 秒后自动重试 3.8，不再是「一次 504 → 五分钟降级」 |
-| 池空 / 认证失效 | 90s / 24h（渠道级） | 整个 GM 都不试，此时 3.7 一起挂 |
+| 504 | **20s**（`timeoutCooldownSeconds`，当时 GM 已配；不配时仍是常量 5min 兜底） | 20 秒后自动重试 3.8，不再是「一次 504 → 五分钟降级」 |
+| 池空 / 认证失效 | 90s / 24h（渠道级） | 当时整个 GM 都不试，此时 3.7 一起挂 |
 
 **串行路径的 429 不要记反**：`inPlace429 := !(at != nil && at.policy.RateLimitBackoffMs < 0)`，
 串行链的 `at` 是 nil，短路后恒为 true —— 所以 `rateLimitBackoffMs = -1` **不影响**串行链，
 429 永远先原地重试一次。2026-11-11 上午一度按「-1 会直接换跳」理解，以此处为准。
 
-**500 现在会先同跳重试一次**（2026-11-11 加，`channelPolicy.retry500Once`，GM 已开）：
+**500 当时会先同跳重试一次**（2026-11-11 加，`channelPolicy.retry500Once`，当时 GM 已开）：
 `chainAccept(500)` 本身仍是 default → true（不换跳），但 accept 判定之前先拦一道 —— 状态 500
 且本跳还没重试过 → 等 `statusRetryDelay`(800ms) 在同跳再发一次；第二次仍是 500 才原样透给客户端
 （soft 冷却同时生效）。理由：按次计费下换跳等于白付一次额度，而 500 多半是上游瞬时抖动。

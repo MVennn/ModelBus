@@ -22,7 +22,7 @@
 | 编译候选 | `python gateways/zgate/build.py --candidate` → `zgate.candidate.exe` | 在 `gateways/zgate/` 里裸跑 `go build .` |
 | 验证存活 | 会话结束后另起会话 `curl http://127.0.0.1:7871/health` 仍 200 | 只看启动那一刻的 `/health` |
 
-监听 `127.0.0.1:7871`；`zgate.json` 配 6 个 upstreams（OC / WB / QD / QW / GM / HJ）与 2 个按需拉起的 child：
+监听 `127.0.0.1:7871`；`zgate.json` 配 4 个 upstreams（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）与 2 个按需拉起的 child：
 workbuddy `:7863`（health `/panel/`）、qoder `:8790`（health `/ping`），两者 policy 均为 `ondemand`、`idleSeconds=300`。
 
 每个 child 可用 `children.<name>.env`（字符串 map）增加或覆盖自己的环境变量；未写时完全继承 zgate 的环境。

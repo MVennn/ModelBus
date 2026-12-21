@@ -169,8 +169,8 @@ class EvidenceOverlayTest(unittest.TestCase):
     def model(self, **over):
         item = {
             "display": "BudgetModel",
-            "channel": "GM",
-            "base": "gm:generic",
+            "channel": "QD",
+            "base": "qoder:generic",
             "context_window": None,
             "max_output_tokens": None,
             "supports_tool_call": None,
@@ -186,14 +186,14 @@ class EvidenceOverlayTest(unittest.TestCase):
     def overlay(self, **over):
         item = {
             "display": "BudgetModel",
-            "channel": "GM",
+            "channel": "QD",
             "context_window": 1000000,
             "max_output_tokens": 65536,
             "supports_tool_call": True,
             "supports_image": True,
             "field_sources": {
-                "context_window": "evidence:GM-selfreport",
-                "max_output_tokens": "evidence:GM-selfreport",
+                "context_window": "evidence:QD-selfreport",
+                "max_output_tokens": "evidence:QD-selfreport",
                 "supports_tool_call": "evidence:vendor-doc",
                 "supports_image": "evidence:vendor-doc",
             },
@@ -208,7 +208,7 @@ class EvidenceOverlayTest(unittest.TestCase):
                                           "max_output_tokens": "WB:cn:budget-model"})
         merged = cu.merge_evidence([model], {"models": [self.overlay()]})[0]
         self.assertEqual(merged["context_window"], 1000000)
-        self.assertEqual(merged["field_sources"]["context_window"], "evidence:GM-selfreport")
+        self.assertEqual(merged["field_sources"]["context_window"], "evidence:QD-selfreport")
         # 接口已经给出的值不被文档覆盖，差异只记 conflicts
         self.assertEqual(merged["max_output_tokens"], 131072)
         self.assertEqual(merged["field_sources"]["max_output_tokens"], "WB:cn:budget-model")
@@ -220,12 +220,12 @@ class EvidenceOverlayTest(unittest.TestCase):
         self.assertIsNone(merged["field_sources"]["supports_image"])
 
     def test_notes_and_conflicts_are_merged(self):
-        model = self.model(notes="HJ 无 API 元数据")
+        model = self.model(notes="QD 无 API 元数据")
         merged = cu.merge_evidence(
             [model],
             {"models": [self.overlay(conflicts=[{"field": "context_window", "values": {}, "picked": "x"}])]},
         )[0]
-        self.assertIn("HJ 无 API 元数据", merged["notes"])
+        self.assertIn("QD 无 API 元数据", merged["notes"])
         self.assertIn("取证说明", merged["notes"])
         self.assertEqual(merged["conflicts"][0]["picked"], "x")
 

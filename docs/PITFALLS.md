@@ -764,7 +764,7 @@ prune。它同时也认不出这些模型已经配置过，会把整个 Go 目�
   2. `model_alias.py --probe-file` 摘除时不区分主力组，`timeout` 且无 `ever_ok` 直接 skip。
   3. `tools/dsh_sync.py` 把 `modelOrder/personalModelIds` 原样投影成 zcode-main 的型号
      清单，**缺型号不降级、直接硬失败**，于是清单少一条 = 整场会话报废。
-  另外 Gemini-3.8-Flash 当时走的是 HJ `[福利]gemini-3.8-flash`，该档在 gemai.cc 已断供
+  另外 Gemini-3.8-Flash 当时走的是 HJ `[福利]gemini-3.8-flash`（HJ 渠道已于 2026-12-21 移除），该档在 gemai.cc 已断供
   （`model_not_found / No available channel`），zgate 记 `fallback (none)` → 502。
 - **解法**：
   - 「先思考再出字」的模型探活必须给足预算：默认提到 256，`sync-models.ps1` 显式传

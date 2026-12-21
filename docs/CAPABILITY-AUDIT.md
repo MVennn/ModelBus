@@ -2,7 +2,7 @@
 
 > **更新（2026-11-11）**：本文描述的问题已落地修复 —— 新增 `tools/caps_upstream.py` 直连 WB 面板 / OC 两个上游模型接口取真值，15/19 个模型（2026-11-11 历史口径；现网 canonical 9，2026-11-25 实测，hydrogen 删除后）的能力字段已换成接口实测值或取证值并投影进 DSH，剩 4 条无真值的老实标 none。落地细节、逐模型终值与验收命令见文末 **§9**。
 >
-> **2026-11-11 15:00 复算**：`Gemini-3.8-Flash` 整族下线（`HJ_PRICES` 清空、渠道保留），现网模型 20 → 19；下文的计数与逐模型表已按 19 复算。
+> **2026-11-11 15:00 复算**：`Gemini-3.8-Flash` 整族下线（`HJ_PRICES` 清空、渠道保留；HJ 渠道已于 2026-12-21 移除），现网模型 20 → 19；下文的计数与逐模型表已按 19 复算。
 >
 > **一句话**：DSH 模型下拉里那些「上下文长度 / 输出上限 / 收不收图片 / 能不能调工具 / 思考档位」，只有 9 个模型是上游真值，剩下的来自 ZCode 内置规则里一条 `.*` 兜底（上下文 100 万、输出 12.8 万、工具 true、图片 false）；而真正写着上游真值的那一层规则，因为我们的 baseURL 指向本地网关，**一条都没命中**。
 
@@ -310,7 +310,7 @@ GLM-5.3-Flash 在 `provider_config.json` 里 `maxOutputTokens.max = 131072`，`d
 | 对号 | 按别名 `chain[].channel` 选上游，主用跳优先；WB 的 `cn:` 前缀与大小写差异都会试 |
 | 产物 | `catalog/upstream_caps.json`（证据快照，可提交、可离线复算，门禁不联网） |
 | 纪律 | 上游没给就是 `null`，**不推算**；跨跳不一致进 `conflicts` 只记录不擅自取舍；主用渠道不提供元数据时只写 `cross` 交叉参考，不填字段 |
-| 取证覆盖层 | `catalog/upstream_caps_evidence.json`：接口压根不返回能力字段的渠道（GM / QW / QD）按厂商文档 + 功能实测取证后补进来，**只在接口为 `null` 时采用**，来源标 `evidence:…`；接口有值就绝不覆盖，只记 `conflicts` |
+| 取证覆盖层 | `catalog/upstream_caps_evidence.json`：接口压根不返回能力字段的渠道（QW / QD；GM 已于 2026-12-21 移除）按厂商文档 + 功能实测取证后补进来，**只在接口为 `null` 时采用**，来源标 `evidence:…`；接口有值就绝不覆盖，只记 `conflicts` |
 
 写入链路变成三段，每段都能单独核对：
 
@@ -366,9 +366,9 @@ dsh_sync.py --apply             # provider_config → cordis.patch.yml（DSH 投
 
 复跑采真值（需联网，约 3 秒）：`python -B tools/caps_upstream.py --fetch && python -B tools/caps_upstream.py --check`。
 
-### 9.5 Gemini：接口不给，靠取证补
+### 9.5 Gemini：接口不给，靠取证补（历史取证方法；GM 已于 2026-12-21 移除）
 
-GM 不会告诉你能力字段（`/v1/models` 只有 id，`/v1beta/models` 自报的 limit 与厂商文档也对不上），所以这条换个取法，这类模型的取证口径：上游 `/v1beta/models` 自报 + 厂商文档交叉校验（原结论卡 `evidence/topic-gemini-channels.md` 已于本次清理移除）。
+GM 不会告诉你能力字段（`/v1/models` 只有 id，`/v1beta/models` 自报的 limit 与厂商文档也对不上），所以这条换个取法，这类模型的取证口径：上游 `/v1beta/models` 自报 + 厂商文档交叉校验。
 
 | 模型 | 关键证据 | 采用的结论 |
 |---|---|---|

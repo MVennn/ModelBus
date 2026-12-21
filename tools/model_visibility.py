@@ -348,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     def add_write_flags(p: argparse.ArgumentParser) -> None:
         p.add_argument("--model", nargs="+", metavar="ID", help="型号 id（可多个）")
         p.add_argument("--provider", nargs="+", metavar="ID", help="providerId（整组，可多个）")
-        p.add_argument("--channel", nargs="+", metavar="CH", help="按 alias map 主渠道选型号：OC / WB / GM / QD ...")
+        p.add_argument("--channel", nargs="+", metavar="CH", help="按 alias map 主渠道选型号：OC / WB / QD / QW ...")
         p.add_argument("--reason", default="", help="写进名单的理由（以后看得懂）")
         p.add_argument("--no-sync", action="store_true", help="只改名单，不重投影")
         p.add_argument("--dry-run", action="store_true", help="只打印，不写名单")

@@ -111,13 +111,12 @@ def fetch_oc():
 
 # ---------------------------------------------------------------- 别名对号
 
-# 渠道 → 上游表；不在表里的渠道（QD / GM / HJ / QW）目前不提供能力元数据。
+# 渠道 → 上游表；不在表里的渠道（QD / QW）不提供能力元数据。
+# 2026-12-21 渠道收敛：GM（catiecli）/ HJ（gemai.cc）已断供移除，不再登记。
 CHANNEL_SOURCE = {"WB": "wb", "OC": "oc"}
 
 UNKNOWN_CHANNELS = {
     "QD": "Qoder 端点（127.0.0.1:8790）未暴露 context/limit 元数据",
-    "GM": "GM 端点 /v1/models 只返回 id/object/owned_by，无能力字段",
-    "HJ": "HJ 端点 /v1/models 需鉴权且未见能力字段",
     "QW": "QW 端点走 anthropic 协议，未暴露模型元数据",
 }
 

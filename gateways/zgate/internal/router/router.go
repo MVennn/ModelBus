@@ -1067,9 +1067,8 @@ func (s *Server) forwardHeaders(r *http.Request, body []byte, channel, key strin
 		h.Set("User-Agent", "unified-router/1.0")
 	}
 	switch channel {
-	case "WB", "QD", "QW", "GM", "HJ":
-		// 这些通道一律用 zgate 自己的 key 覆盖 Authorization：
-		// GM 是 catiecli 中转、HJ 是哈基米（gemai.cc）；
+	case "WB", "QD", "QW":
+		// 这些通道一律用 zgate 自己的 key 覆盖 Authorization；
 		// 漏掉任一通道都会把客户端原始 Bearer（或空）透传上去被回 401「未提供API Key」。
 		h.Set("Authorization", "Bearer "+key)
 	case "OC":
@@ -1729,8 +1728,6 @@ var healthSegments = map[string]string{
 	"WB": "workbuddy",
 	"QD": "qoder",
 	"QW": "qwen",
-	"GM": "gemini",
-	"HJ": "hajimi",
 }
 
 // healthSegmentName 返回渠道在 /health 里的段名。
@@ -2340,7 +2337,7 @@ func (s *Server) reload(w http.ResponseWriter, r *http.Request) {
 			strings.Join(fatal, "；"), "configuration_error"))
 		return
 	}
-	ks := keys.Load(next.ProviderConfig, next.WBGatewayConfig, next.QoderEnvFile, next.QwenEnvFile, next.GeminiEnvFile, next.HajimiEnvFile)
+	ks := keys.Load(next.ProviderConfig, next.WBGatewayConfig, next.QoderEnvFile, next.QwenEnvFile)
 	applied, stale, added := s.sup.ApplyConfig(next.Children)
 	s.setRuntime(next, ks)
 	// 强制下一次探测别名表：热加载之后不该再等一个节流窗口。

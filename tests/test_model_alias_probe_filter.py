@@ -32,10 +32,10 @@ spec.loader.exec_module(ma)
 
 
 def row(name: str, upstream: str = "generic-model", *,
-        channel: str = "GM", legacy: list[str] | None = None) -> dict:
+        channel: str = "QD", legacy: list[str] | None = None) -> dict:
     return {
         "new_id": name,
-        "raw": f"gm:{upstream}" if channel == "GM" else upstream,
+        "raw": f"qoder:{upstream}" if channel == "QD" else upstream,
         "abbr": name,
         "name": name,
         "protocol": "chat",
@@ -62,7 +62,7 @@ class ProbeFilterTest(unittest.TestCase):
     def test_timeout_without_ever_ok_keeps_main_model(self):
         """事故 2 的最小复现：主力组 timeout + ever_ok 缺省 → 必须保留。"""
         g = grouped(main=[row("MainModel")])
-        probe = {"gm:generic-model": {"status": "timeout", "http": None, "ms": 45007}}
+        probe = {"qoder:generic-model": {"status": "timeout", "http": None, "ms": 45007}}
         out, kept, suspect, skipped = self._run(g, probe)
         self.assertEqual([r["new_id"] for r in out["main"]], ["MainModel"])
         self.assertIn("MainModel", " ".join(suspect), "主力组必须留下待核实记录")
@@ -87,22 +87,22 @@ class ProbeFilterTest(unittest.TestCase):
     def test_403_unavailable_is_blocked_not_removed(self):
         """事故 1：403 被写成 unavailable 时按地区拒绝处理，不判死。"""
         # blocked 是瞬时限流集合的一员，历史账本不会写 ever_ok，这里复刻原样。
-        g = grouped(free=[row("Conatus", "conatus-free", channel="GM")])
-        probe = {"gm:conatus-free": {"status": "unavailable", "http": 403}}
+        g = grouped(free=[row("Conatus", "conatus-free", channel="QD")])
+        probe = {"qoder:conatus-free": {"status": "unavailable", "http": 403}}
         out, _, suspect, skipped = self._run(g, probe)
         self.assertEqual([r["new_id"] for r in out["free"]], [], "无 ever_ok 的 blocked 照旧摘除")
         self.assertEqual(len(skipped), 1, "403 只能改判 blocked 后再判，不能直接按 unavailable 判死")
         self.assertEqual(out["free"], [], "没有 ever_ok 的 blocked 仍按原语义摘除")
 
-        g2 = grouped(free=[row("Conatus", "conatus-free", channel="GM")])
-        probe2 = {"gm:conatus-free": {"status": "blocked", "http": 403, "ever_ok": True}}
+        g2 = grouped(free=[row("Conatus", "conatus-free", channel="QD")])
+        probe2 = {"qoder:conatus-free": {"status": "blocked", "http": 403, "ever_ok": True}}
         out2, _, _, _ = self._run(g2, probe2)
         self.assertEqual([r["new_id"] for r in out2["free"]], ["Conatus"])
 
     def test_upstream_says_gone_removes_non_main(self):
         """真下架（unavailable 且不是 403）仍然照删 —— 策略不能被改成「永不删」。"""
-        g = grouped(free=[row("Kimi", "kimi-k3-free", channel="GM")])
-        probe = {"gm:kimi-k3-free": {"status": "unavailable", "http": 404}}
+        g = grouped(free=[row("Kimi", "kimi-k3-free", channel="QD")])
+        probe = {"qoder:kimi-k3-free": {"status": "unavailable", "http": 404}}
         out, _, _, skipped = self._run(g, probe)
         self.assertEqual(out["free"], [])
         self.assertEqual(len(skipped), 1)
@@ -110,7 +110,7 @@ class ProbeFilterTest(unittest.TestCase):
     def test_upstream_says_gone_keeps_main_and_flags(self):
         """主力组连 404 也只报不删：选择器里正被点名的模型不能由脚本默默抽走。"""
         g = grouped(main=[row("MainModel")])
-        probe = {"gm:generic-model": {"status": "unavailable", "http": 404}}
+        probe = {"qoder:generic-model": {"status": "unavailable", "http": 404}}
         out, _, suspect, _ = self._run(g, probe)
         self.assertEqual([r["new_id"] for r in out["main"]], ["MainModel"])
         self.assertEqual(len(suspect), 1)
@@ -133,9 +133,9 @@ class ProbeFilterTest(unittest.TestCase):
     def test_probe_matches_legacy_id(self):
         """探测账本用的是带渠道前缀的 id，用 legacy 反查必须也能命中。"""
         g = grouped(main=[row("MainModel")])
-        probe = {"gm:generic-model-2": {"status": "ok"}}
+        probe = {"qoder:generic-model-2": {"status": "ok"}}
         out, _, suspect, _ = self._run(
-            g, probe, legacy={"gm:generic-model-2": "MainModel"})
+            g, probe, legacy={"qoder:generic-model-2": "MainModel"})
         self.assertEqual(len(out["main"]), 1)
         self.assertEqual(suspect, [])
 

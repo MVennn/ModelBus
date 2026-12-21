@@ -296,13 +296,13 @@ func TestAdminReloadAppliesPolicy(t *testing.T) {
 }
 
 // TestAdminReloadRejectsFatalChannelPolicy 锁住「热加载也要跑启动自检」这条行为。
-// 2026-11-17 的现场：GM 只剩单跳模型、配置里留着 maxParallel，reload 成功、服务照跑，
+// 2026-11-17 的现场：CH_A 只剩单跳模型、配置里留着 maxParallel，reload 成功、服务照跑，
 // 下一次重启才被 ValidatePolicies 拦在门外 —— 改配置那一刻没有任何提示。
 func TestAdminReloadRejectsFatalChannelPolicy(t *testing.T) {
 	dir := t.TempDir()
 	aliasPath := filepath.Join(dir, "alias.json")
-	// GM 只服务一个单跳模型：这份链形态下多跳字段永远读不到。
-	if err := os.WriteFile(aliasPath, []byte(`{"models":{"OnlySingle":{"channel":"GM"}}}`), 0o644); err != nil {
+	// CH_A 只服务一个单跳模型：这份链形态下多跳字段永远读不到。
+	if err := os.WriteFile(aliasPath, []byte(`{"models":{"OnlySingle":{"channel":"CH_A"}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "zgate.json")
@@ -328,7 +328,7 @@ func TestAdminReloadRejectsFatalChannelPolicy(t *testing.T) {
 	front := httptest.NewServer(srv.Handler())
 	defer front.Close()
 
-	writeConfig(`{"GM":{"maxParallel":1}}`)
+	writeConfig(`{"CH_A":{"maxParallel":1}}`)
 	resp, raw := adminPost(t, front.URL+"/admin/reload")
 	if resp.StatusCode != 400 {
 		t.Fatalf("Fatal 配置必须被拒绝，实际 %d %s", resp.StatusCode, raw)
@@ -336,17 +336,17 @@ func TestAdminReloadRejectsFatalChannelPolicy(t *testing.T) {
 	if !strings.Contains(string(raw), "maxParallel") {
 		t.Fatalf("拒绝理由要带上字段清单，实际 %s", raw)
 	}
-	if got := srv.Config().ChannelPolicy["GM"].MaxParallel; got != 0 {
+	if got := srv.Config().ChannelPolicy["CH_A"].MaxParallel; got != 0 {
 		t.Fatalf("被拒绝的配置不该生效，实际 maxParallel=%d", got)
 	}
 
 	// 同样的渠道改成只配单跳仍生效的字段（busyCooldownSeconds）就该放行。
-	writeConfig(`{"GM":{"busyCooldownSeconds":10}}`)
+	writeConfig(`{"CH_A":{"busyCooldownSeconds":10}}`)
 	resp2, raw2 := adminPost(t, front.URL+"/admin/reload")
 	if resp2.StatusCode != 200 {
 		t.Fatalf("合法配置应放行，实际 %d %s", resp2.StatusCode, raw2)
 	}
-	if got := srv.Config().ChannelPolicy["GM"].BusyCooldownSeconds; got != 10 {
+	if got := srv.Config().ChannelPolicy["CH_A"].BusyCooldownSeconds; got != 10 {
 		t.Fatalf("合法配置应生效，实际 busyCooldownSeconds=%d", got)
 	}
 }
@@ -954,13 +954,13 @@ func TestSilentHopGetsShortCooldown(t *testing.T) {
 
 	srv, _ := newServer(t, "{\"models\":{},\"legacy\":{}}", up.URL)
 	srv.headerWait = 120 * time.Millisecond
-	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{"GM": {SilenceCooldownSeconds: 20}}
-	hop := alias.Hop{Channel: "GM", Upstream: "gm-hop-a", Base: up.URL}
+	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{"CH_A": {SilenceCooldownSeconds: 20}}
+	hop := alias.Hop{Channel: "CH_A", Upstream: "cha-hop-a", Base: up.URL}
 	body := []byte("{\"model\":\"m\",\"stream\":true}")
 	req := httptest.NewRequest("POST", "/v1/chat/completions", bytes.NewReader(body))
 
 	var reasons []string
-	srv.doForwardWith(httptest.NewRecorder(), req, body, up.URL, "/chat/completions", "", "GM", http.Header{},
+	srv.doForwardWith(httptest.NewRecorder(), req, body, up.URL, "/chat/completions", "", "CH_A", http.Header{},
 		func(int, []byte) bool { return true },
 		func(reason string) { reasons = append(reasons, reason) },
 		nil, nil, &hop)
@@ -995,23 +995,23 @@ func TestHeaderTimeoutFollowsConfig(t *testing.T) {
 	}
 }
 
-// 按渠道覆盖：GM 12 秒、HJ 25 秒 —— 同一个全局窗口套在「60 秒才认输的中转」和
+// 按渠道覆盖：CH_A 12 秒、CH_B 25 秒 —— 同一个全局窗口套在「60 秒才认输的中转」和
 // 「会漂到 10 秒的兜底站」上，必然有一边是错的，所以这个值要能分开给。
 func TestHeaderTimeoutPerChannel(t *testing.T) {
 	srv := &Server{cfg: &config.Config{
 		UpstreamHeaderTimeoutSec: 12,
 		ChannelPolicy: map[string]config.ChannelPolicy{
-			"GM": {HeaderTimeoutSec: 12},
-			"HJ": {HeaderTimeoutSec: 25},
-			"XX": {HeaderTimeoutSec: -1},
-			"YY": {},
+			"CH_A": {HeaderTimeoutSec: 12},
+			"CH_B": {HeaderTimeoutSec: 25},
+			"XX":   {HeaderTimeoutSec: -1},
+			"YY":   {},
 		},
 	}}
-	if got := srv.headerTimeout("HJ"); got != 25*time.Second {
-		t.Fatalf("HJ 应按渠道给 25s，got %v", got)
+	if got := srv.headerTimeout("CH_B"); got != 25*time.Second {
+		t.Fatalf("CH_B 应按渠道给 25s，got %v", got)
 	}
-	if got := srv.headerTimeout("GM"); got != 12*time.Second {
-		t.Fatalf("GM 应按渠道给 12s，got %v", got)
+	if got := srv.headerTimeout("CH_A"); got != 12*time.Second {
+		t.Fatalf("CH_A 应按渠道给 12s，got %v", got)
 	}
 	if got := srv.headerTimeout("XX"); got != 0 {
 		t.Fatalf("渠道负数应关掉看门狗，got %v", got)
@@ -1024,7 +1024,7 @@ func TestHeaderTimeoutPerChannel(t *testing.T) {
 	}
 	// 测试用显式字段仍然最优先，否则看门狗用例会被真实配置带偏。
 	srv.headerWait = 30 * time.Millisecond
-	if got := srv.headerTimeout("HJ"); got != 30*time.Millisecond {
+	if got := srv.headerTimeout("CH_B"); got != 30*time.Millisecond {
 		t.Fatalf("显式字段应最优先，got %v", got)
 	}
 }

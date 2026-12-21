@@ -169,8 +169,6 @@ type Config struct {
 	WBGatewayConfig string         `json:"wbGatewayConfig"`
 	QoderEnvFile    string         `json:"qoderEnvFile"`
 	QwenEnvFile     string         `json:"qwenEnvFile"`
-	GeminiEnvFile   string         `json:"geminiEnvFile"`
-	HajimiEnvFile   string         `json:"hajimiEnvFile"`
 	Session         string         `json:"session"`
 	ReasoningGuard  ReasoningGuard `json:"reasoningGuard"`
 	// StreamIdleHeartbeatSeconds：SSE 转发空闲多久补一条注释心跳（": zgate keepalive"）。
@@ -279,12 +277,6 @@ func (c *Config) applyDefaults() {
 	if c.QwenEnvFile == "" {
 		c.QwenEnvFile = "../../providers/qwen/.env.local"
 	}
-	if c.GeminiEnvFile == "" {
-		c.GeminiEnvFile = "../../providers/gemini/.env.local"
-	}
-	if c.HajimiEnvFile == "" {
-		c.HajimiEnvFile = "../../providers/hajimi/.env.local"
-	}
 	if c.Session == "" {
 		c.Session = os.Getenv("OPENCODE_SESSION")
 	}
@@ -379,27 +371,6 @@ func (c *Config) applyDefaults() {
 		u.KeyEnv = "QWEN_API_KEY"
 		c.Upstreams["QW"] = u
 	}
-	// 谷歌 Gemini 经 catiecli 中转，OpenAI 兼容直连；无本地进程、无孪生跳。
-	if u, ok := c.Upstreams["GM"]; !ok {
-		c.Upstreams["GM"] = Upstream{
-			Base:   "https://catiecli.sukaka.top/v1",
-			KeyEnv: "GEMINI_API_KEY",
-		}
-	} else if u.KeyEnv == "" {
-		u.KeyEnv = "GEMINI_API_KEY"
-		c.Upstreams["GM"] = u
-	}
-	// 哈基米（gemai.cc）是另一家 Gemini 转售站，OpenAI 兼容直连；
-	// 无本地进程。它不单独出现在模型目录里（该渠道的型号已下线）。
-	if u, ok := c.Upstreams["HJ"]; !ok {
-		c.Upstreams["HJ"] = Upstream{
-			Base:   "https://api.gemai.cc/v1",
-			KeyEnv: "HJM_API_KEY",
-		}
-	} else if u.KeyEnv == "" {
-		u.KeyEnv = "HJM_API_KEY"
-		c.Upstreams["HJ"] = u
-	}
 	for name, child := range c.Children {
 		if child.Policy == "" {
 			child.Policy = "ondemand"
@@ -437,8 +408,6 @@ func (c *Config) resolvePaths() error {
 	c.WBGatewayConfig = c.resolve(c.WBGatewayConfig)
 	c.QoderEnvFile = c.resolve(c.QoderEnvFile)
 	c.QwenEnvFile = c.resolve(c.QwenEnvFile)
-	c.GeminiEnvFile = c.resolve(c.GeminiEnvFile)
-	c.HajimiEnvFile = c.resolve(c.HajimiEnvFile)
 	c.Log.Dir = c.resolve(c.Log.Dir)
 	return nil
 }

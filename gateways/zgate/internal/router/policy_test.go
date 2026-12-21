@@ -22,16 +22,16 @@ import (
 )
 
 // 链上有一跳开了对冲、另一跳压根没配 channelPolicy —— 旧口径要求「每跳都配」才
-// 竞速，于是 GM+HJ 这种混链会静默退回串行；这正是 2026-11-10 对冲「配了没生效」
+// 竞速，于是 CH_A+CH_B 这种混链会静默退回串行；这正是 2026-11-10 对冲「配了没生效」
 // 的成因之一。缺配的跳只该少一个看门狗，不该拖累整条链。
 func TestRacePlanDoesNotRequirePolicyOnEveryHop(t *testing.T) {
 	srv, _ := newServer(t, `{"models":{},"legacy":{}}`, "http://127.0.0.1:1")
 	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{
-		"GM": {HedgeAfterMs: 18000, MaxParallel: 2},
+		"CH_A": {HedgeAfterMs: 18000, MaxParallel: 2},
 	}
 	target := alias.Target{Chain: []alias.Hop{
-		{Channel: "GM", Upstream: "g1"},
-		{Channel: "HJ", Upstream: "h1"}, // 没有任何策略
+		{Channel: "CH_A", Upstream: "g1"},
+		{Channel: "CH_B", Upstream: "h1"}, // 没有任何策略
 	}}
 	plan, ok := srv.racePlanFor(target, []byte(`{"model":"m","stream":true}`))
 	if !ok {
@@ -46,10 +46,10 @@ func TestRacePlanDoesNotRequirePolicyOnEveryHop(t *testing.T) {
 func TestRacePlanAggregatesAcrossHops(t *testing.T) {
 	srv, _ := newServer(t, `{"models":{},"legacy":{}}`, "http://127.0.0.1:1")
 	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{
-		"GM": {HedgeAfterMs: 18000, MaxParallel: 2},
-		"HJ": {HedgeAfterMs: 6000, MaxParallel: 3},
+		"CH_A": {HedgeAfterMs: 18000, MaxParallel: 2},
+		"CH_B": {HedgeAfterMs: 6000, MaxParallel: 3},
 	}
-	target := alias.Target{Chain: []alias.Hop{{Channel: "GM", Upstream: "g"}, {Channel: "HJ", Upstream: "h"}}}
+	target := alias.Target{Chain: []alias.Hop{{Channel: "CH_A", Upstream: "g"}, {Channel: "CH_B", Upstream: "h"}}}
 	plan, ok := srv.racePlanFor(target, []byte(`{"stream":true}`))
 	if !ok {
 		t.Fatal("want race plan")
@@ -67,10 +67,10 @@ func TestRacePlanAggregatesAcrossHops(t *testing.T) {
 func TestRacePlanFallsBackToFirstBlock(t *testing.T) {
 	srv, _ := newServer(t, `{"models":{},"legacy":{}}`, "http://127.0.0.1:1")
 	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{
-		"GM": {FirstBlockMs: 9000},
-		"HJ": {FirstBlockMs: 4000},
+		"CH_A": {FirstBlockMs: 9000},
+		"CH_B": {FirstBlockMs: 4000},
 	}
-	target := alias.Target{Chain: []alias.Hop{{Channel: "GM", Upstream: "g"}, {Channel: "HJ", Upstream: "h"}}}
+	target := alias.Target{Chain: []alias.Hop{{Channel: "CH_A", Upstream: "g"}, {Channel: "CH_B", Upstream: "h"}}}
 	plan, ok := srv.racePlanFor(target, []byte(`{"stream":true}`))
 	if !ok {
 		t.Fatal("want race plan（firstBlockMs 也是竞速理由）")
@@ -84,14 +84,14 @@ func TestRacePlanFallsBackToFirstBlock(t *testing.T) {
 func TestRacePlanSerialWhenNothingAsksForIt(t *testing.T) {
 	srv, _ := newServer(t, `{"models":{},"legacy":{}}`, "http://127.0.0.1:1")
 	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{
-		"GM": {HedgeAfterMs: 18000},
-		"HJ": {HedgeAfterMs: 18000},
+		"CH_A": {HedgeAfterMs: 18000},
+		"CH_B": {HedgeAfterMs: 18000},
 	}
-	target := alias.Target{Chain: []alias.Hop{{Channel: "GM", Upstream: "g"}, {Channel: "HJ", Upstream: "h"}}}
+	target := alias.Target{Chain: []alias.Hop{{Channel: "CH_A", Upstream: "g"}, {Channel: "CH_B", Upstream: "h"}}}
 	if _, ok := srv.racePlanFor(target, []byte(`{"stream":false}`)); ok {
 		t.Fatal("非流式请求不该竞速：它要确定的 JSON 与状态码")
 	}
-	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{"GM": {}, "HJ": {}}
+	srv.cfg.ChannelPolicy = map[string]config.ChannelPolicy{"CH_A": {}, "CH_B": {}}
 	if _, ok := srv.racePlanFor(target, []byte(`{"stream":true}`)); ok {
 		t.Fatal("没有任何跳要求竞速就该走串行")
 	}
@@ -186,13 +186,13 @@ func TestChainBudgetReturns504WithoutCooling(t *testing.T) {
 // 启动自检两档：渠道同时服务多跳模型 → 只提示；只服务单跳模型 → 判死。
 func TestValidatePoliciesFatalOnlyWhenChannelServesSingleHopOnly(t *testing.T) {
 	cfg := &config.Config{ChannelPolicy: map[string]config.ChannelPolicy{
-		"GM": {HedgeAfterMs: 18000, FirstBlockMs: 4000},
+		"CH_A": {HedgeAfterMs: 18000, FirstBlockMs: 4000},
 	}}
 
 	shared, _ := newServer(t, `{
 		"models":{
-			"Only":{"chain":[{"channel":"GM","upstream":"g"}]},
-			"Both":{"chain":[{"channel":"GM","upstream":"g"},{"channel":"HJ","upstream":"h"}]}
+			"Only":{"chain":[{"channel":"CH_A","upstream":"g"}]},
+			"Both":{"chain":[{"channel":"CH_A","upstream":"g"},{"channel":"CH_B","upstream":"h"}]}
 		},
 		"legacy":{}
 	}`, "http://127.0.0.1:1")
@@ -201,18 +201,18 @@ func TestValidatePoliciesFatalOnlyWhenChannelServesSingleHopOnly(t *testing.T) {
 		t.Fatalf("notes = %+v, want 1 条提示", notes)
 	}
 	if notes[0].Fatal {
-		t.Fatal("GM 也服务多跳链，字段是有效的，不该判死")
+		t.Fatal("CH_A 也服务多跳链，字段是有效的，不该判死")
 	}
 	if len(notes[0].Aliases) != 1 || notes[0].Aliases[0] != "Only" {
 		t.Fatalf("影响模型 = %v, want [Only]", notes[0].Aliases)
 	}
 
-	single, _ := newServer(t, `{"models":{"Only":{"chain":[{"channel":"GM","upstream":"g"}]}},"legacy":{}}`, "http://127.0.0.1:1")
+	single, _ := newServer(t, `{"models":{"Only":{"chain":[{"channel":"CH_A","upstream":"g"}]}},"legacy":{}}`, "http://127.0.0.1:1")
 	notes = ValidatePolicies(cfg, single.aliases)
 	if len(notes) != 1 || !notes[0].Fatal {
 		t.Fatalf("notes = %+v（对冲字段在这条渠道上永远读不到，应当判死）", notes)
 	}
-	if !strings.Contains(notes[0].String(), "channel=GM") {
+	if !strings.Contains(notes[0].String(), "channel=CH_A") {
 		t.Fatalf("提示文案缺渠道名: %s", notes[0].String())
 	}
 }

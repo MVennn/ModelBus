@@ -129,7 +129,7 @@ python tools/model_visibility.py show --all                 # 清空名单（全
 |---|---|---|
 | `ModelBus 模型同步`（每日 12:00） | 重写 provider_config / alias map / DSH 投影 | 停用 |
 | ~~`ModelBus-zen-relay-watchdog`~~（已删除） | 原守护 8789 的 OC Zen 免费档代理 | 无需处理（2026-12-14 随 zen-relay 删除） |
-| `ModelBus-zgate-watchdog`（登录 + 每分钟） | 网关本体，WB / GM / QD 线也靠它 | **保留** |
+| `ModelBus-zgate-watchdog`（登录 + 每分钟） | 网关本体，WB / QD 线也靠它 | **保留** |
 
 ```powershell
 Disable-ScheduledTask -TaskName "ModelBus 模型同步"            # 隐藏

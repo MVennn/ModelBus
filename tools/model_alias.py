@@ -172,16 +172,8 @@ ZEN_FREE_UPSTREAMS = frozenset({
     "nemotron-3.5-lightning-free", "deepseek-v4.1-flash-free",
 })
 QW_BASE = "https://maas.qianwenaiapi.com/apps/anthropic/v1"
-# GM 渠道已无在役模型（Gemini-4-Hydrogen / odyfree 线路已移除）。
-# 渠道框架保留；价目表空，price_of(GM) 恒返 None，任何 id 都不会再进模型表。
-GM_BASE = "https://catiecli.sukaka.top/v1"
-GM_PRICES: dict = {}
-# 哈基米（gemai.cc）中转渠道：key 走 HJM_API_KEY（providers/hajimi/.env.local）。
-# 2026-11-11 用户口径：该渠道的 Gemini 3.8 族整族下线。渠道本身保留（CHANNEL_BASE /
-# CHANNEL_PREFIX / zgate upstreams 里的 HJ 不动），只把价目表清空 —— price_of 对本渠道
-# 一律返 None，任何 id 都进不了模型表，旧配置里的条目在 --apply 时按缺价剔除。
-HJ_BASE = "https://api.gemai.cc/v1"
-HJ_PRICES: dict = {}
+# 历史：GM（catiecli / Gemini-4-Hydrogen）与 HJ（哈基米 gemai.cc）渠道已断供，
+# 2026-12-21 按用户口径整体移除；现役渠道收敛为 OC/WB/QD/QW 四个。
 # 千问渠道是**预付额度**：先用掉「每模型 1M tokens」的试用池（2026-12-15 到期），
 # 之后走 ¥300 学生额度（一年有效，到期作废，用不完也不退）。
 # 预付额度的边际单价就是 0，所以整段窗口内按 0 记账；额度真烧光时上游返回配额错误，
@@ -306,9 +298,10 @@ WB_FIRST_CHANNELS = {"WB"}
 #   · WB=0：额度优先消费，固定链首，不看价格、不受任何降级开关影响（历史教训见上）
 #   · OC / QD=1：平价付费档，同档内按价格排
 #   · QW=2：一年期预付额度，必须排在所有付费跳之后（原 TAIL_HOPS 的等价表达）
-# 与旧键等价性：旧键第 1 维「WB?0:1」+ 第 2 维「TAIL?1:0」在 WB(0,0)/OC(1,0)/QW(1,1)
-#   · GM=1：第三方中转直连付费档，与 OC/QD 同档，按价格排
-CHANNEL_RANK = {"WB": 0, "OC": 1, "QD": 1, "QW": 2, "GM": 1, "HJ": 1}
+# 与 Go 侧 keys.Channels 是同一份渠道集合的契约：本表必须与之逐项对齐
+# （zgate.json upstreams / channelPolicy / keys.go Channels / Set / 本表），
+# check-project.py 的网关一致性检查会校验；现役渠道收敛为 OC/WB/QD/QW 四个。
+CHANNEL_RANK = {"WB": 0, "OC": 1, "QD": 1, "QW": 2}
 CHANNEL_RANK_DEFAULT = 4
 
 # 千问旗舰 / 轻量：QW（官方 MaaS 预付额度）必须排在 QD 之前。
@@ -697,8 +690,9 @@ def provider_rules(cfg: dict) -> list[dict]:
 # 各渠道能力不同，档位格式不能跨渠道搬：
 #   WB / QD 走统一路由（zgate），认 reasoning_effort；
 #   OC 直连 opencode.ai/zen/go，只认 reasoning_effort；
-#   其余（hjm: 哈基米、gem: 中转）档位是装饰项，不回写。
-EFFORT_CHANNELS = ("WB", "QD", "OC")
+#   QW 走 messages 桥，同样的 thinking 字段由网关翻译；
+#   四个现役渠道都认档位；已断供的历史中转渠道不再登记。
+EFFORT_CHANNELS = ("WB", "QD", "OC", "QW")
 
 
 def _effort_values(rule_config) -> list:
@@ -1162,7 +1156,7 @@ def _effort_is_live(entry: dict, reasoning) -> bool:
     """这条档位是否真能发出去（不是 GUI 上的装饰）。
 
     判据只看有没有可求值的 map 表达式：
-      · 渠道在自己的能力表里（WB/QD/OC）→ 网关或上游自己吃档位；
+      · 渠道在现役能力表里（WB/QD/OC/QW）→ 网关或上游自己吃档位；
       · 或者 map 里写了字段（Gemini 的 thinking_budget、reasoning_effort 之类）
         → 客户端按表达式拼 body，跟渠道无关，实测同样生效
        ）。
@@ -1183,9 +1177,9 @@ def _enforce_non_chat_effort(config: dict, entry: dict) -> None:
     但 2026-11-10 实测：opencode-go 的 messages 桥（claude-haiku-5-5 / gpt-6-luna /
     muse-spark-1.3 / beam-free）自己认档位，网关会把它翻成各家的 thinking 字段，
     照旧写 "{}" 等于每天同步一次就把 6 档清成「关/开」。现在按渠道分流：
-      · 档位渠道（WB/QD/OC）：保留档位，只在上游确实没有 reasoning_effort 写法
+      · 档位渠道（WB/QD/OC/QW）：保留档位，只在上游确实没有 reasoning_effort 写法
         时把 map 留原样；带 reasoning_effort 的一律不动；
-      · 装饰渠道（hjm: / gem: 之类）：去掉 values，map 归 "{}"，免得 GUI 给假下拉。
+      · 装饰渠道（历史中转渠道）：去掉 values，map 归 "{}"，免得 GUI 给假下拉。
     """
     specs = config.setdefault("optionSpecs", {})
     reasoning = specs.get("reasoningLevel")
@@ -1490,13 +1484,6 @@ def qw_credit_active() -> bool:
 
 def price_of(channel: str, upstream: str, wb: dict[str, dict],
              qd: dict[str, dict], slot: str) -> float | None:
-    if channel == "GM":
-        # GM 渠道已无在役模型，价目表空，恒返 None（该跳被丢）。
-        return GM_PRICES.get(upstream)
-    if channel == "HJ":
-        # 哈基米同为转售站，口径同 GM：只认 HJ_PRICES 的显式价，未收录即 None。
-        # 该渠道 2026-11-11 起没有收录型号（HJ_PRICES 为空），所以这里恒返 None。
-        return HJ_PRICES.get(upstream)
     if channel == "QW":
         return 0.0 if qw_credit_active() else None
     if channel == "WB":
@@ -1553,7 +1540,7 @@ def abbreviate(model: str) -> str:
         return "HY4-Preview"
     # 厂商前缀（如 `moonshotai/`）与 `-free` / `-f` 标记都不进显示名：
     # 「免费」由分组表达，只有同型号同时存在免费与付费档时才加 `-Free`。
-    # 哈基米售卖站的档位前缀（[满血A] / [官逆B] …）是渠道标，不属于型号：
+    # 历史售卖站的档位前缀（[满血A] / [官逆B] …）是渠道标，不属于型号：
     # 不去掉的话显示名会变成 "A-gemini-3.8-Flash"，同一型号被拆成一堆名字。
     text = re.sub(r"^\[[^\]]*\]", "", model)
     text = re.sub(r"^[a-z0-9_-]+/", "", text, flags=re.IGNORECASE)
@@ -1612,7 +1599,7 @@ def protocol_hints() -> dict:
     return _PROTOCOL_HINTS
 
 
-PREFIXES = ("qwen:", "qoder:", "cn:", "global:", "gem:", "hjm:")
+PREFIXES = ("qwen:", "qoder:", "cn:", "global:")
 
 
 def _bare(model_id: str) -> str:
@@ -1732,38 +1719,6 @@ def classify(model: str, protocol: str, alias_models: dict, legacy: dict) -> dic
             "fallbacks": [],
             "legacy_ids": [model],
         }
-    if model.startswith("gem:"):
-        # 显式 GM 渠道：白名单写 chat:gem:<id> 走到这里；
-        # 不写前缀会落到末尾 OC 兜底，那条会把渠道前缀当成型号名。
-        upstream = model[len("gem:"):]
-        return {
-            "raw": model,
-            "original": model,
-            "channel": "GM",
-            "region": "GB",
-            "upstream": upstream,
-            "base_model": upstream,
-            "protocol": protocol,
-            "fallbacks": [],
-            "legacy_ids": [model],
-        }
-    if model.startswith("hjm:"):
-        # 显式 HJ 渠道（哈基米 gemai.cc）。当前该渠道没有收录型号（HJ_PRICES 为空），
-        # 这段只为存量配置里的 hjm: 条目保住渠道归属 —— 掉到末尾的 OC 兜底会把
-        # `[满血A]` 这类售卖站前缀当成型号名发给 opencode，且缺价剔除时会被记成
-        # OC 的缺价，污染另一家渠道的统计。
-        upstream = model[len("hjm:"):]
-        return {
-            "raw": model,
-            "original": model,
-            "channel": "HJ",
-            "region": "GB",
-            "upstream": upstream,
-            "base_model": upstream,
-            "protocol": protocol,
-            "fallbacks": [],
-            "legacy_ids": [model],
-        }
     if model.startswith(("WB:", "OC:", "QD:")):
         # A renamed id that is not in the alias map: refuse to guess.
         return None
@@ -1808,7 +1763,7 @@ def whitelist_items(order: list[str]) -> list[dict]:
         # 只有显式的才按 (渠道, 裸名) 去重，否则 classify 猜出来的渠道会把
         # 「同一个 upstream 名在另一个渠道的跳」误判成重复（见 main 里的补建过滤）。
         item["explicit_channel"] = str(model).lower().startswith(
-            ("qoder:", "qwen:", "cn:", "global:", "wb:", "oc:", "qd:", "gem:", "hjm:")
+            ("qoder:", "qwen:", "cn:", "global:", "wb:", "oc:", "qd:")
         )
         out.append(item)
     return out
@@ -1927,8 +1882,7 @@ def raw_models(cfg: dict, alias_models: dict, legacy: dict) -> list[dict]:
     return out
 
 
-CHANNEL_BASE = {"WB": WB_BASE, "QD": QD_BASE, "OC": OC_BASE, "QW": QW_BASE,
-                "GM": GM_BASE, "HJ": HJ_BASE}
+CHANNEL_BASE = {"WB": WB_BASE, "QD": QD_BASE, "OC": OC_BASE, "QW": QW_BASE}
 
 
 def base_of(channel: str, upstream: str | None = None) -> str:
@@ -2150,7 +2104,7 @@ def pool_entries(pools: list[dict], slot: str) -> list[dict]:
 
 
 CHANNEL_PREFIX = {"CN": "cn:", "GB": "global:", "QD": "qoder:", "OC": "oc:",
-                  "QW": "qwen:", "GM": "gem:", "HJ": "hjm:"}
+                  "QW": "qwen:"}
 
 
 def hop_specs(protocol: str, hop: dict) -> list[str]:

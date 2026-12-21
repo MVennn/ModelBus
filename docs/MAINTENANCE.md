@@ -253,7 +253,7 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 | **每月 / 千问额度到期前后** | 千问已被降级为「主力链尾跳」：集合体与单型号都已下线（2026-10-29，理由见 [QWEN.md](QWEN.md) §4.5）。只需确认主力链的 `QW` 尾跳还在（`model_alias.py --check` 无漂移即可）；¥300 预付额度到期（2027-10-28）后 `QW_CREDIT_UNTIL` 会让该跳自动消失 | 详见 [QWEN.md](QWEN.md) §3、§4.6.1 |
 | **每次接入新供应商** | 照 §1.1 的通用做法写一份取数脚本 + 在 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §0 的表里补一行；凭据按 [SECRETS.md](SECRETS.md) §2、§3.5 加环境变量 |
 | **每次新增模型（自动，无需人工测试）** | 模型只要进 `~/.dsh/profiles/<profile>/cordis.patch.yml` 的 `llm-pi-ai` 表，每日 12:00 同步链尾的 `model_stream_check.py --changed --soft` 就自动纳入并实测流式 / 思考 / 输出 / TPS；离线守卫 `check-project.py --stream-contract` 守住接线不被拆。规则见 [MODEL-STREAM.md](MODEL-STREAM.md) |
-| **暂停 / 恢复某条线（暂不续费）** | 隐藏而不是删：`python tools/model_visibility.py hide --channel OC --reason "OC 暂停续费"`（也可 `--model` / `--provider`），名单落 `~/.zcode/v2/model-hidden.json`，源配置一条不删；同时停掉 `ModelBus 模型同步`（`Disable-ScheduledTask`，`Enable-ScheduledTask` 原样恢复；zen-relay 任务已于 2026-12-14 随代码删除），**zgate watchdog 不能停**（WB / GM / QD 线也走它）。恢复 = `show --channel OC` + `Enable-ScheduledTask "ModelBus 模型同步"`。细节见 [MODEL-VISIBILITY.md](MODEL-VISIBILITY.md) |
+| **暂停 / 恢复某条线（暂不续费）** | 隐藏而不是删：`python tools/model_visibility.py hide --channel OC --reason "OC 暂停续费"`（也可 `--model` / `--provider`），名单落 `~/.zcode/v2/model-hidden.json`，源配置一条不删；同时停掉 `ModelBus 模型同步`（`Disable-ScheduledTask`，`Enable-ScheduledTask` 原样恢复；zen-relay 任务已于 2026-12-14 随代码删除），**zgate watchdog 不能停**（WB / QD 线也走它）。恢复 = `show --channel OC` + `Enable-ScheduledTask "ModelBus 模型同步"`。细节见 [MODEL-VISIBILITY.md](MODEL-VISIBILITY.md) |
 | **每次改动脚本** | 同步 [TOOLS.md](TOOLS.md) 的工具表 |
 | **每次新增 / 删除文档** | 同步 [docs/README.md](README.md) 索引（孤儿文档零容忍） |
 | **每次踩新坑** | 写进 [PITFALLS.md](PITFALLS.md)；有对应排错条目的同步 [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
@@ -279,8 +279,8 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 
 ## 8. 网关生命周期（zgate）
 
-2026-10-23 起，6 个 upstream 由**一个进程**托管：`gateways/zgate`（Go，约 19 MB）。
-它监听 `127.0.0.1:7871`，按 alias map 把统一命名与 legacy 键的请求分流（以 tools/model_alias.py 现读为准；2026-11-27 实测 canonical=9 / legacy=46 / catalog_total=55，数值随隐藏名单变，勿写死当契约）到 6 条上游（OC / WB / QD / QW / GM / HJ），
+2026-10-23 起，4 个 upstream（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）由**一个进程**托管：`gateways/zgate`（Go，约 19 MB）。
+它监听 `127.0.0.1:7871`，按 alias map 把统一命名与 legacy 键的请求分流（以 tools/model_alias.py 现读为准；2026-11-27 实测 canonical=9 / legacy=46 / catalog_total=55，数值随隐藏名单变，勿写死当契约）到 4 条上游（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除），
 并按策略拉起 / 回收 2 个本地子进程（workbuddy 7863 / qoder 8790）：
 
 | 上游 | 端口 | 谁在跑 | 策略 |
@@ -316,7 +316,7 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 | 注册登录自启（现行） | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/zgate-lifecycle/install-lifecycle.ps1`（写计划任务；`zgate.exe install` 只管旧的启动文件夹快捷方式，正常不跑） |
 | 移除登录自启 | `gateways/zgate/zgate.exe uninstall` |
 | 热加载配置 / 上游 base / 凭据（改完 `zgate.json`） | `gateways/zgate/zgate.exe reload`；监听地址 / 新增子进程 / alias map 路径 / Go 代码用 `tools/zgate-lifecycle/restart-zgate.cmd` |
-| 健康检查 | `curl http://127.0.0.1:7871/health`（6 个渠道段各带 `base` / `key` / `child` / `state` / `last_error`，加 `children`（子进程 `state` / `pid` / `idle_s`）、`alias` / `cooling` / `uptime_s`）；`GET /v1/models` 返回 alias 命名空间聚合视图 |
+| 健康检查 | `curl http://127.0.0.1:7871/health`（4 个渠道段各带 `base` / `key` / `child` / `state` / `last_error`，加 `children`（子进程 `state` / `pid` / `idle_s`）、`alias` / `cooling` / `uptime_s`）；`GET /v1/models` 返回 alias 命名空间聚合视图 |
 | 只重启 WorkBuddy 上游 | `taskkill /IM wb2api.exe /F`，下一次 WB 请求自动拉起 |
 | 只重启 Qoder 上游 | `taskkill /IM python.exe /F` 后用下面的 bat 兜底，或重启 zgate |
 | 重新构建 zgate | `python gateways/zgate/build.py` |
@@ -341,7 +341,7 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 > `tools/zgate-lifecycle/restart-zgate.cmd` 换版，不再要求用户手动重启**。
 > 该入口编候选 → 暂停 watchdog → `Stop-Process zgate` → 备份 → 原子替换 →
 > `schtasks /run /tn ModelBus-zgate-watchdog` → `/health` 轮询 → 恢复 watchdog，失败自动回滚旧二进制。
-> `POST /admin/reload` 热加载策略 / 空闲 / 窗口 / 上游 base / 凭据（`keys.Load` 六通道 + `ApplyConfig(children)` + `aliases.Reload()`）；监听地址 / 新增子进程 / alias map 路径与 Go 代码变更必须换版
+> `POST /admin/reload` 热加载策略 / 空闲 / 窗口 / 上游 base / 凭据（`keys.Load` 四通道 + `ApplyConfig(children)` + `aliases.Reload()`）；监听地址 / 新增子进程 / alias map 路径与 Go 代码变更必须换版
 > 重启（源码 `router.go` 的 `reload()` 返回的 `note`）。**严禁在会话里用 `Start-Process` /
 > `cmd /c` 直接拉起 zgate**（会落进会话 Job Object 被回收）。完整流程见
 > [ZGATE-LIFECYCLE.md](ZGATE-LIFECYCLE.md)。

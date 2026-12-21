@@ -63,9 +63,9 @@ STALE = [
     (r"3\s*个\s*provider", "旧口径：3 个 provider"),
     (r"四个常驻进程", "旧口径：四个常驻进程"),
     (r"293\s*MB", "旧口径：293 MB"),
-    # upstreams 数量跟着 zgate.json 真值走：2026-11-18 QN（七牛）渠道下线后是
-    # 6 个（OC/WB/QD/QW/GM/HJ）。再写 7 就是多算了已下线的 QN。
-    (r"7\s*个\s*upstreams?", "旧口径：7 个 upstreams（QN 七牛渠道下线后应为 6 个）"),
+    # upstreams 数量跟着 zgate.json 真值走：2026-12-21 GM（catiecli）/HJ（gemai.cc）
+    # 断供移除后是 4 个（OC/WB/QD/QW）。再写 6/7 就是多算了已下线的渠道。
+    (r"[67]\s*个\s*upstreams?", "旧口径：6/7 个 upstreams（渠道收敛后应为 4 个）"),
     (r"3\s*个\s*(?:child|children|本地子进程|本地网关子进程)", "旧口径：3 个 child（Gemini 反代已移除）"),
     (r"三个\s*(?:child|children|本地子进程|本地网关子进程)", "旧口径：三个 child（Gemini 反代已移除）"),
     (r"8317", "旧口径：CLIProxyAPI 端口 8317（Gemini 反代已移除）"),
@@ -132,7 +132,7 @@ def check_gateway(results: list) -> None:
     if 'func (m *Map) Catalog(' not in alias:
         results.append(('FAIL', 'alias.go: 缺 func (m *Map) Catalog(...)：聚合视图退回 OC 透传'))
     # 渠道有四个登记点：zgate.json 的 upstreams / channelPolicy、keys.go 的
-    # Channels / Set 字段。2026-11-10 加 HJ（哈基米）时四处都得改，漏一处症状
+    # Channels / Set 字段。2026-12-21 收敛到 OC/WB/QD/QW 四处都得对齐，漏一处症状
     # 是「/health 少一段」或「跳到这一跳永远缺 key」——静态比对比跑起来才发现便宜。
     try:
         with open(ZGATE_JSON, encoding='utf-8') as f:
@@ -319,7 +319,7 @@ def check_ps1(results: list) -> None:
 def check_policy(results: list) -> None:
     """channelPolicy x 别名链：zgate 启动自检的离线复刻。
 
-    2026-11-17 15:45 全站 503 25 分钟：GM 只剩单跳模型、配置里留着 maxParallel，
+    2026-11-17 15:45 全站 503 25 分钟：当时某渠道只剩单跳模型、配置里留着 maxParallel，
     ValidatePolicies 拒绝启动，错误只走 stderr。判据正本在
     gateways/zgate/internal/router/policy.go 的 ValidatePolicies + policyRaceFields，
     脚本 tools/check-zgate-policy.py 与它逐条对齐；改判据要两边一起改。
