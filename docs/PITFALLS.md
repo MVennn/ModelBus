@@ -822,7 +822,7 @@ prune。它同时也认不出这些模型已经配置过，会把整个 Go 目�
 
 ---
 
-## 64. Qoder 上游清单瞬时禁用 DeepSeek 时「写配置」计 1 段失败
+## 64. Qoder 上游清单禁用 DeepSeek 导致「写配置」计 1 段失败（12:15 中间态）
 
 - **现象**：实跑 `sync-models.ps1` 后 `Qoder 写配置` exit=1，提示
   「Qoder 清单里没有可写入的模型（只收录免费权益/0 价与 DeepSeek）：…
@@ -835,9 +835,8 @@ prune。它同时也认不出这些模型已经配置过，会把整个 Go 目�
   所以 `model_alias.py` 漂移检查照常 exit=0，配置里两款模型保持不变。
 - **区分**：与 §63 的空档位白名单缺口不同，这一段的直接原因是上游清单的
   `enabled=false`，不能靠改本地名单消错；若上游恢复启用，下次同步自然归零。
-- **处理**：核对 `current-models.json` 与同步报告确认 11 个模型、分组无变化
-  后保留该段严格计数作为上游健康提示；不要为了消除 1 段失败给 `qoder_sync.py`
-  放宽 `in_scope` 或删掉 `enabled is False` 判断。
+- **处理**：不放宽 `in_scope`、不删 `enabled is False`；12:28 实测上游 `cn`/`intl`
+  两域均为禁用后，于 §65 用「全 disabled upstream 保活、真空清单仍报错」收口。
 
 ---
 

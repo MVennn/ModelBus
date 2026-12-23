@@ -4281,7 +4281,7 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
   原 2 段失败已消除；但暴露另一段 `Qoder 写配置` exit=1（qoder2api-hub 清单里
   DeepSeek-V4-Pro/DeepSeek-Flash 标 enabled=false，其余 Qwen 系列不在
   "免费/0 价 + DeepSeek" 范围内，qoder_sync.py:433-438 无可写模型即抛
-  SystemExit），最终 `失败段数: 1`。此属上游清单瞬时状态，不是本次白名单修复的回归；
+  SystemExit），最终 `失败段数: 1`。当时判断为上游清单状态，非白名单修复的回归；
   两份新报告 `MODEL-SYNC-20261223-1206.md` / `MODEL-SYNC-20261223-1223.md`
   已 git add 入库，`tools/check-docs.py` 77 篇全过 exit=0。
 - 12:28 第二轮实跑（上游 `cn`/`intl` 两域实测仍将两款 DeepSeek 标
