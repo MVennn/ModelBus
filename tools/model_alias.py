@@ -727,6 +727,13 @@ EMPTY_ALLOWED: set = {
     "big-pickle", "flint-40b", "iceman", "inkling-2-small",
     "nemotron-3.5-lightning", "nemotron-3.5-super-vl",
     "GLM-5.3-Flash", "MiMo-2.6-Flash",
+    # QD DeepSeek-V4-Pro / DeepSeek-Flash 同步进本地后叫 DeepSeek-4-Pro / Flash：
+    # QD 价格表（providers/qoder/cache/qd_prices.json）只有 token 价格、不声明
+    # reasoning_efforts，qoder_sync.py 也不从清单补档位；兄弟 DeepSeek-4.1-Flash
+    # 是 4.1 系列，不属同一 family，_inherit_efforts 继承不到。两款自 12-21 起
+    # 配置里 optionSpecs 恒空，长期使用无档位运行，每日 --check 与漂移复查都因此
+    # exit=1 计 2 段失败（2026-12-23 实测）。显式豁免，保留其他模型空档位守门。
+    "DeepSeek-4-Pro", "DeepSeek-4-Flash",
 }
 
 

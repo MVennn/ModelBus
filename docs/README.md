@@ -41,7 +41,7 @@
 | 文档 | 一句话定位 |
 |---|---|
 | [PITFALLS.md](PITFALLS.md) | **为什么会出这个坑**：机制解释，每条标 **【通用】/【实例 A】/【实例 B】** |
-| [archive/PITFALLS-40-61.md](archive/PITFALLS-40-61.md) | PITFALLS 的 §40–§61 原文续篇（归档只读）：思考守卫、加密分流、控制台脱敏、启动自检等 22 条，编号不变、仍有效 |
+| [archive/PITFALLS-40-61.md](archive/PITFALLS-40-61.md) | PITFALLS 的 §40–§61 原文续篇（归档只读）：思考守卫、加密分流、控制台脱敏、启动自检等 22 条，编号不变、仍有效；现役文档对 §40–§61 的引用按原节号指向本归档（如 §60 见本文件 `:222`，标题「退役名单只堵了配置主链，探测缓存旁路 + 命名空间变体还会漏」） |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | **怎么查**：现象 → 排查步骤 → 原因 / 解法，标题即检索词 |
 
 ## 四、参考资料
@@ -59,7 +59,7 @@
 | [BENCHMARKS.md](BENCHMARKS.md) | **外部跑分参考**：AI 能力专项测试（2026-09-11 快照）+ ArenaGalleri 实时榜；主力自动扩充的基准、窗口与候选表 |
 | 仓库根 [third-party/](../third-party/README.md) | 随仓分发的上游文件：ZCode 规则数据与引擎源码、ZCodium 规则切片，各带来源凭证 |
 | 仓库根 [LICENSE](../LICENSE) | 许可证全文（**MIT**），与 [NOTICE](../NOTICE) 配套 |
-| [reports/](reports/README.md) | **同步报告索引**：保留近 24 次（2026-11-06 起）自动化结束后的模型清单快照与变化（新增 / 移除 / 分组 / 链路）；更早的历次一次性快照已清理 |
+| [reports/](reports/README.md) | **同步报告索引**：当前保留 33 份（2026-11-06 起）自动化结束后的模型清单快照与变化（新增 / 移除 / 分组 / 链路）；更早的历次一次性快照已清理 |
 | [release-notes/](release-notes/README.md) | 面向使用者的 Release 说明，文件名 = `versionName`；格式规范在它的 README。最近一份 Release 说明：[0.9.1.md](release-notes/0.9.1.md)。已发布：[0.9.0.md](release-notes/0.9.0.md) / [0.8.0.md](release-notes/0.8.0.md) / [0.7.0.md](release-notes/0.7.0.md) / [0.6.0.md](release-notes/0.6.0.md) / [0.5.0.md](release-notes/0.5.0.md) / [0.4.0.md](release-notes/0.4.0.md) / [0.3.0.md](release-notes/0.3.0.md) / [0.2.0.md](release-notes/0.2.0.md) / [0.1.0.md](release-notes/0.1.0.md) |
 | `../evidence/` | 证据快照：网关模型目录、自动收录报告、WorkBuddy 接入线历史台账（只读） |
 | [../.githooks/pre-commit](../.githooks/pre-commit) | 提交前敏感信息闸门：启用 `git config core.hooksPath .githooks` |

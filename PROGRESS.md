@@ -4235,3 +4235,64 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 本轮不碰任何 .py/.go、不改 env，仅沉淀决策与教训。
 
 [[TASK_ALL_DONE]]
+
+
+## 2026-12-23 整理文档审计（ModelBus + dsh-workflow-gate，只读四类审计）
+
+- 用户令「整理文档」＝内容级四类审计（陈旧/错误/误导/重复），逐条带文件:行号+实测值、以代码为准，不套大扫除三档；两仓按仓切分并行、只读不改业务文档。
+- ModelBus 9 条（陈旧4/错误3/误导2/重复0）：陈旧＝报告保留数"近24次"实33（docs/README.md:62、docs/reports/README.md:3）、快照"只留最近一版"实25份（evidence/README.md:13、docs/MAINTENANCE.md:169）；错误＝记忆索引误指 docs/PITFALLS.md §44-47（实在 docs/archive/PITFALLS-40-61.md:96,109,116,123）、docs/release-notes/0.9.1.md:17 链接错指（§60 实在 archive:222）；误导＝docs/README.md:44 归档索引未点明现役去向、docs/PITFALLS.md:6-13 称每条有标记实7节无标记。
+- dsh-workflow-gate 6 条（错误3/陈旧1/误导1/重复1）：错误＝"README 固定11节"实10节92行（AGENTS.md:23、CONTRIBUTING.md:14、docs/DETAIL.md:137）；陈旧＝CONTRIBUTING.md:9 只提单测试文件实7文件57项；误导＝README.md:40 轻任务"只保留进度行"与 SKILL.md:12 不符；重复＝README.md:31/34/39 三处重复开工表格式。
+- 证据：ModelBus/evidence/agent-audit-modelbus.md（67行）、_merged/DeepseekHarness/evidence/agent-audit-gate.md（38行）。
+- 验证：两仓 git status 仅新增 evidence 文件；ModelBus python tools/check-docs.py exit0（75篇）；gate node tools/ci/check.mjs exit0（57/57）；关键数字 lead 独立复现一致（33/25、§60=archive:222、§44-47=archive:96/109/116/123、README 92行10节、版本三项0.3.5）。
+- 本轮只读，审计结论为建议，未改业务文档；按条决策后再改。
+
+[[TASK_ALL_DONE]]
+
+
+## 2026-12-23 整理文档遗留收口（按 15 条审计结论逐条修复 + 边界补齐）
+
+- 用户令「继续」＝收口上轮边界/未验证：按条修复 15 条并补齐全量历史快照与正本重检维度。
+- ModelBus 修 8 条：docs/README.md:62、docs/reports/README.md:3（33 份）；evidence/README.md:13、docs/MAINTENANCE.md:169（25 份）；docs/release-notes/0.9.1.md:17（§60 指向 archive:222 真实标题）；docs/README.md:44（§40–§61 归档去向）；docs/PITFALLS.md:6-13（7 节无标记）。第 9 条记忆索引由 lead 修复 ~/.mnemon/documents/active/document-39daf569-modelbus.md:25,:39（§44–47 → docs/archive/PITFALLS-40-61.md，备份 .bak-20261223）。
+- dsh-workflow-gate 修 6 条：AGENTS.md:23、CONTRIBUTING.md:14、docs/DETAIL.md:137（10 节 92 行）；CONTRIBUTING.md:9（7 文件 57 项）；README.md:40（轻任务与 SKILL.md:12 对齐）；README.md:31,34,39（去重开工表，门面仍 10 节 92 行）。
+- 边界补齐：全量扫描 102 份历史快照，旧措辞仅存只读审计留痕 evidence/agent-audit-modelbus.md，无现行引用；正本 Document 16110e4b 本轮检索预算正常；旧措辞残留 grep 10 份现行文档 0 命中。
+- 证据：ModelBus/evidence/agent-fix-modelbus.md、_merged/DeepseekHarness/evidence/agent-fix-gate.md。
+- 验证：ModelBus python tools/check-docs.py exit0（75 篇、456 链接 0 断链）；gate node tools/ci/check.mjs exit0（57/57、门面 10 节 92 行）；两仓 git status 仅本轮修复文件 + 00:45 既有非本轮改动（PROGRESS.md 旧台账、qd_prices.json、go-model-sync-20261223-120007.md），未回退。
+
+[[TASK_ALL_DONE]]
+
+
+## 2026-12-23 模型同步「2 段失败」归因修复（QD DeepSeek-4 空档位误报）
+
+- 用户报「模型同步有两段失败」（面板：主力 2 / 免费 2 / 省钱 8）。今天 12:06 日志
+  `sync-20261223-120002.log` 失败段数 2：
+  `漂移检查` exit=1 与 `漂移复查` exit=1；其余段全 0，alias map 实际无漂移。
+- 根因：QD 价格源 `providers/qoder/cache/qd_prices.json` 只有 DeepSeek-V4-Pro / DeepSeek-Flash
+  价格、无 reasoning_efforts，`qoder_sync.py` 不补档位；本地 `DeepSeek-4-Pro` /
+  `DeepSeek-4-Flash` 自 12-21 起 `optionSpecs` 恒空，兄弟 `DeepSeek-4.1-Flash` 属 4.1
+  系列继承不到，`tools/model_alias.py` 的 `drifted_efforts()` 把两款报「无档位，且本轮
+  同步补不回来」并 exit=1，`sync-models.ps1` 两处未带 -Soft 的调用各计 1 段失败。
+- 修复：在 `tools/model_alias.py` 的 `EMPTY_ALLOWED` 显式豁免这两款（其他模型空档位仍守门），
+  `tests/test_model_alias_efforts.py` 补回归单测 `test_qd_deepseek_4_empty_efforts_are_allowed`。
+- 验证：`python -B -m unittest discover -s tests -p 'test_model_alias_efforts.py'` 15 tests OK；
+  全量单测 OK；`python tools/model_alias.py --check --arena` exit=0 无漂移；
+  `python tools/dsh_sync.py --check` exit=0；`tools/check-project.py`、
+  `tools/check-secrets.py` 均 exit=0。
+- 12:15 实跑整条 `sync-models.ps1` 验证：`漂移检查` 与 `漂移复查` 均 exit=0，
+  原 2 段失败已消除；但暴露另一段 `Qoder 写配置` exit=1（qoder2api-hub 清单里
+  DeepSeek-V4-Pro/DeepSeek-Flash 标 enabled=false，其余 Qwen 系列不在
+  "免费/0 价 + DeepSeek" 范围内，qoder_sync.py:433-438 无可写模型即抛
+  SystemExit），最终 `失败段数: 1`。此属上游清单瞬时状态，不是本次白名单修复的回归；
+  两份新报告 `MODEL-SYNC-20261223-1206.md` / `MODEL-SYNC-20261223-1223.md`
+  已 git add 入库，`tools/check-docs.py` 77 篇全过 exit=0。
+- 12:28 第二轮实跑（上游 `cn`/`intl` 两域实测仍将两款 DeepSeek 标
+  `enabled=false`，非瞬时抖动）：在 `providers/qoder/qoder_sync.py` 的
+  `if not models:` 分支增加「在范围内模型全部 disabled upstream 时保留现有本地配置、
+  返回 0」的判定（上游真返回空清单仍 `SystemExit`），
+  `tests/test_qoder_scope.py` 补 `test_all_disabled_upstream_preserves_config` 与
+  `test_empty_scope_still_fails`。12:36 实跑 `sync-models.ps1`：`Qoder 写配置` exit=0
+  （打印「清单内在范围内模型全部 disabled upstream，保留现有本地配置」），
+  总 `失败段数: 0`，`MODEL-SYNC-20261223-1236.md` 已 git add，
+  `tools/check-docs.py` 78 篇全过 exit=0；全量单测、check-project.py、
+  check-secrets.py 均 exit=0。
+
+[[TASK_ALL_DONE]]

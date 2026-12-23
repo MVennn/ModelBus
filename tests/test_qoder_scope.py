@@ -78,6 +78,56 @@ class QoderSyncScopeTest(unittest.TestCase):
         self.assertIn("DeepSeek-Flash-Disabled (disabled upstream)", text)
         self.assertFalse(any("DeepSeek-V4-Pro" in s for s in skipped), skipped)
 
+    def test_all_disabled_upstream_preserves_config(self) -> None:
+        # 2026-12-23：在范围内模型全被上游禁用时，qoder_sync 应保留现有配置、
+        # 返回 0，不把上游健康状态误计成同步失败段。
+        import contextlib
+        import io
+        import json
+        import tempfile
+        from unittest import mock
+
+        raw = [
+            {"id": "DeepSeek-V4-Pro", "enabled": False, "price_factor": 0.5},
+            {"id": "DeepSeek-Flash", "enabled": False, "price_factor": 0.1},
+            {"id": "Qwen3.8-Flash", "enabled": True, "price_factor": 0.1},
+        ]
+        cfg = {"config": {"providerConfigRules": [], "modelConfigRules": {"providerModelRules": []}}}
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "provider_config.json"
+            path.write_text(json.dumps(cfg), encoding="utf-8")
+            argv = ["qoder_sync.py", "--apply", "--config", str(path), "--extra-realms", ""]
+            with mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(qs, "resolve_api_key", return_value="dummy"), \
+                 mock.patch.object(qs, "fetch_models", return_value=raw), \
+                 contextlib.redirect_stdout(out):
+                rc = qs.main()
+            self.assertEqual(rc, 0, out.getvalue())
+            self.assertIn("全部 disabled upstream，保留现有本地配置", out.getvalue())
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), cfg)
+
+    def test_empty_scope_still_fails(self) -> None:
+        # 上游真返回空清单（非 disabled upstream）时仍要报错，避免静默成功。
+        import contextlib
+        import io
+        import json
+        import tempfile
+        from unittest import mock
+
+        cfg = {"config": {"providerConfigRules": [], "modelConfigRules": {"providerModelRules": []}}}
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "provider_config.json"
+            path.write_text(json.dumps(cfg), encoding="utf-8")
+            argv = ["qoder_sync.py", "--apply", "--config", str(path), "--extra-realms", ""]
+            with mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(qs, "resolve_api_key", return_value="dummy"), \
+                 mock.patch.object(qs, "fetch_models", return_value=[]), \
+                 contextlib.redirect_stdout(out):
+                with self.assertRaises(SystemExit):
+                    qs.main()
+
 
 if __name__ == "__main__":
     unittest.main()

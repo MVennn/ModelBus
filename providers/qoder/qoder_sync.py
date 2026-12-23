@@ -432,6 +432,25 @@ def main() -> int:
         models = kept
     if not models:
         detail = "；".join(skipped[:6])
+        # 只把「在范围内模型全被上游禁用」视为保活；同时出现的 out of scope /
+        # routing alias 等跳过项不参与判定。
+        scope_entries = [
+            item for item in skipped
+            if "(out of Qoder scope" not in item
+            and "(routing alias)" not in item
+            and "(no price_factor)" not in item
+            and "(probe " not in item
+        ]
+        if scope_entries and all("(disabled upstream)" in item for item in scope_entries):
+            # 2026-12-23：上游 qoder2api-hub 把全部在范围内模型（DeepSeek-V4-Pro /
+            # DeepSeek-Flash）标 enabled=false，且其他 Qwen 系列按 12-21 口径不在
+            # Qoder 收录范围。此时本地配置里的 qoder: 模型完全有效、无需删除；
+            # 直接 SystemExit 只会让每日同步误计 1 段失败。保留配置并提示上游状态。
+            print(
+                "Qoder 清单内在范围内模型全部 disabled upstream，保留现有本地配置；"
+                + (f"明细：{'；'.join(scope_entries[:6])}" if scope_entries else "")
+            )
+            return 0
         raise SystemExit(
             "Qoder 清单里没有可写入的模型（只收录免费权益/0 价与 DeepSeek）"
             + (f"：{detail}" if detail else "")

@@ -3,7 +3,7 @@
 > **一句话**：这里解释**为什么**会出这些故障 —— 每一条都对应一次真实的排查，
 > 机制讲清楚，步骤去 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 >
-> **读法**：标 **【通用】** 的坑换任何供应商都成立—— 主语是 DSH 主宿主（兼容投影为 ZCode 客户端）；
+> **读法**：标 **【通用】** 的坑换任何供应商都成立—— 主语是 DSH 主宿主（兼容投影为 ZCode 客户端）；§1–§39 中 30 节严格带主标记，3 节用扩展标记（§5「通用机制 + 实例 B 的间隔值」、§7「实例 A 的样本」、§29「通用」+ 历史案例存档说明），§13–§19 共 7 节未加标记（按正文语境判断适用范围）；
 > 标 **【实例 A】/【实例 B】** 的是本仓两个示例供应商特有的上游行为。
 
 | 标记 | 适用范围 |
@@ -797,3 +797,65 @@ prune。它同时也认不出这些模型已经配置过，会把整个 Go 目�
   仍是布尔、dump 重新加引号、非法档位不沿用、合法档位照旧保留、映射内布尔值判非法），
   全套 33 条 OK；用客户端形态的裸 `off` 文本走 `_load_yaml` + `safe_dump` 复现，
   产物是 `'off': 'off'`，全量 schema 违规 0 条。
+
+---
+
+## 63. 上游不声明推理档位的模型被漂移检查误判「段失败」【通用】
+
+- **现象**：每日同步面板报「模型同步有 2 段失败」，日志里 `漂移检查` 与 `漂移复查`
+  都是 exit=1，但检查输出同时写着「**无漂移**」，且点名某两款模型「无档位，且本轮
+  同步补不回来」（2026-12-23：`DeepSeek-4-Pro`、`DeepSeek-4-Flash`）。
+- **根因**：`tools/model_alias.py` 的 `drifted_efforts()` 把「前后都空且不在
+  `EMPTY_ALLOWED`」判为守门失败并 exit=1；`sync-models.ps1` 的漂移检查与复查都按
+  严格模式调用（不带 -Soft），一次失败就在 `失败段数` 里计 2 段。上游价格表
+  （`providers/qoder/cache/qd_prices.json`）只有 token 价格、不声明 reasoning_efforts，
+  `qoder_sync.py` 也不从清单补档位；同族继承又只认 `-Flash`/`-Pro` 同 family
+  后缀，`DeepSeek-4.1-Flash` 属 4.1 代，继承不到。于是这两款长期空档位却天天误报。
+- **区分**：若日志每次都出现「无漂移」且失败段固定为这 2 段，是空档位白名单缺口，
+  不是真的 alias map 漂移；若首轮报漂移、复查收敛，则是 12-21 那种预期软失败。
+- **解法**：对确实长期使用空档位的模型加入 `EMPTY_ALLOWED`（保留其他模型的空档位
+  守门），并在 `tests/test_model_alias_efforts.py` 补回归单测；不要为了消错给上游
+  不存在的档位伪造 `values`。`sync-models.ps1` 的严格失败计数保持不动。
+- **验证**：`python tools/model_alias.py --check --arena` exit=0「无漂移」；
+  `tests/test_model_alias_efforts.py` 15 tests OK，全量单测与
+  `tools/check-project.py` / `check-secrets.py` 均 exit=0。
+
+---
+
+## 64. Qoder 上游清单瞬时禁用 DeepSeek 时「写配置」计 1 段失败
+
+- **现象**：实跑 `sync-models.ps1` 后 `Qoder 写配置` exit=1，提示
+  「Qoder 清单里没有可写入的模型（只收录免费权益/0 价与 DeepSeek）：…
+  DeepSeek-V4-Pro (disabled upstream)；DeepSeek-Flash (disabled upstream)」，
+  其余段（含漂移检查/复查）全 0，总 `失败段数: 1`。
+- **根因**：`providers/qoder/qoder_sync.py:195-200` 跳过 `enabled is False`，
+  :433-438 在 `models` 为空时直接 `raise SystemExit`；上游 qoder2api-hub
+  `GET /v1/models` 当前域把两款 DeepSeek 标为禁用，而按 12-21 口径其他 Qwen
+  系列不在 Qoder 收录范围内。价格表 `qd_prices.json` 仍有 DeepSeek 价，
+  所以 `model_alias.py` 漂移检查照常 exit=0，配置里两款模型保持不变。
+- **区分**：与 §63 的空档位白名单缺口不同，这一段的直接原因是上游清单的
+  `enabled=false`，不能靠改本地名单消错；若上游恢复启用，下次同步自然归零。
+- **处理**：核对 `current-models.json` 与同步报告确认 11 个模型、分组无变化
+  后保留该段严格计数作为上游健康提示；不要为了消除 1 段失败给 `qoder_sync.py`
+  放宽 `in_scope` 或删掉 `enabled is False` 判断。
+
+---
+
+## 65. 上游把在范围内模型全部标 disabled upstream 时保活而非误报失败
+
+- **现象**：`Qoder 写配置` exit=1，报「Qoder 清单里没有可写入的模型（只收录
+  免费权益/0 价与 DeepSeek）：DeepSeek-V4-Pro (disabled upstream)；
+  DeepSeek-Flash (disabled upstream)」，令每日同步计 1 段失败，而本地
+  `qoder:` 两个模型、11 个模型总数与分组均无变化。
+- **根因**：`providers/qoder/qoder_sync.py` 的 `select_models()` 跳过
+  `enabled is False`，`main()` 在 `models` 为空时无条件 `raise SystemExit`。
+  2026-12-23 实测上游 qoder2api-hub 的 `cn`/`intl` 两域都把两款 DeepSeek 标
+  `enabled=false`，按 12-21 口径其他 Qwen 系列不在 Qoder 收录范围，于是
+  `in_scope` 模型全军覆没。与真·空清单不同，这种状态无需删本地配置。
+- **解法**：在 `if not models:` 分支只对「在范围内条目全部 `(disabled upstream)`」
+  的情况打印提示并 `return 0`（保留现有本地配置）；同时出现的 out of scope /
+  routing alias 等跳过项不参与判定；上游真返回空清单仍 `SystemExit`。
+  `tests/test_qoder_scope.py` 补 `test_all_disabled_upstream_preserves_config` 与
+  `test_empty_scope_still_fails`。
+- **验证**：全量单测 OK；实跑 `sync-models.ps1` 该段 exit=0，总 `失败段数: 0`；
+  `tools/check-project.py` / `check-docs.py` / `check-secrets.py` 均 exit=0。

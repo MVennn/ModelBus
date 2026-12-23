@@ -184,6 +184,11 @@ class DriftGateSnapshotTest(unittest.TestCase):
         with unittest.mock.patch.object(A, "EMPTY_ALLOWED", {"Beam"}):
             self.assertEqual(self._gate(cfg), [])
 
+    def test_qd_deepseek_4_empty_efforts_are_allowed(self):
+        # 2026-12-23：QD 两款 DeepSeek-4 长期空档位，不应再让每日同步计 2 段失败。
+        cfg = _cfg(_rule("DeepSeek-4-Pro", []), _rule("DeepSeek-4-Flash", []))
+        self.assertEqual(self._gate(cfg), [])
+
     def test_nothing_reported_when_all_have_levels(self):
         cfg = _cfg(_rule("HY3", ["low", "high"]), _rule("Beam", ["low", "high"]))
         self.assertEqual(self._gate(cfg), [])

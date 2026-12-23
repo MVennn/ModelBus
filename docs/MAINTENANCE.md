@@ -166,7 +166,7 @@ WorkBuddy 侧**只能用** `workbuddy_probe.py`（它先调 `effective_body.js`
 | `providers/workbuddy/logs/wb_zcode_probe.log` | 探测日志 | 本机保留，**不随仓库分发** | 一次性日志 |
 | `providers/opencode-go/probe/results/20261019/*.json` | 三份探测原始结果（34 模型 / 28 组基准 / 决赛采样） | 本机保留，**不随仓库分发** | 体积大、可重跑再生。三个探测脚本把结果写到**当前工作目录**，跑完要手动挪进 `results/<日期>/` |
 | `evidence/wb_panel_models.json` | 网关模型目录快照 | **随仓库分发** | 目录结构证据，无凭据 |
-| `evidence/go-model-sync-<YYYYMMDD>-<HHMMSS>.md` | 每次自动收录的报告（**平铺**在 `evidence/` 根，不是子目录） | **随仓库分发**（只留最近一版，见下条原则） | 收录决策的证据 |
+| `evidence/go-model-sync-<YYYYMMDD>-<HHMMSS>.md` | 每次自动收录的报告（**平铺**在 `evidence/` 根，不是子目录） | **随仓库分发**（当前留存 25 份，见 :177 原则） | 收录决策的证据 |
 
 **原则**：
 
@@ -174,7 +174,7 @@ WorkBuddy 侧**只能用** `workbuddy_probe.py`（它先调 `effective_body.js`
   凭据与活数据缓存在哪、怎么取，见 [SECRETS.md](SECRETS.md)。
 - **结论随仓库走** —— 结论写进 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md)，
   原始快照放 `evidence/`。
-- **一次性报告只留最近一版** —— 2026-11-06 起按「精简、只留最新一份」清理，索引 `docs/reports/README.md` 只登记现役报告；历史变化以 `CHANGELOG.md` / `PROGRESS.md` 为准。
+- **一次性报告按实际留存份数保留** —— 2026-11-06 起按「精简」口径不再逐次翻印，当前 `evidence/go-model-sync-*.md` 实测留存 25 份（2026-11-29 ~ 2026-12-23，同日重跑覆盖当天），索引 `docs/reports/README.md` 登记 33 份现役报告；历史变化以 `CHANGELOG.md` / `PROGRESS.md` 为准。
 - 快照文件名带日期（`results/<YYYYMMDD>/`），**不要覆盖**。
 
 ---

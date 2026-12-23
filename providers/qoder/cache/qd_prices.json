@@ -95,6 +95,13 @@
     "off_peak": {},
     "is_free": false
   },
+  "Kimi-K3.2-Flash": {
+    "price": 0.1,
+    "peak": 0.1,
+    "valley": 0.1,
+    "off_peak": {},
+    "is_free": false
+  },
   "MiniMax-M3.1-Flash": {
     "price": 0.1,
     "peak": 0.1,
