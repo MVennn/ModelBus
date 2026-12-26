@@ -213,7 +213,7 @@ DeepSeek-4.1-Flash
 ```
 
 - 实际扣费看命中哪一跳；显示名不再体现价格。
-- `MERGE_FREE_GB`（当前只有 `deepseek-v4.1-flash`）：免费档不单独成条，直接作为
+- `MERGE_FREE_GB`（当前 `deepseek-v4.1-flash` / `qwen3.8-flash` / `qwen3.8-max`）：免费档不单独成条，直接作为
   付费条目的第一跳。其它型号的免费档仍然单独成条（`-Free`）。
 - 合并键是「型号 + 协议」，所以 chat 与 messages/responses 不会混在一条链路里。
 - 生成器**幂等**：链路会写回 alias map 的 `chain`，下一次运行从 `chain` 还原全部跳，
@@ -232,12 +232,12 @@ opencode 的型号共用 `opencode.ai`，规则层分不开，只有 `gpt-*` / `
 ```bash
 GPT-6-Luna         1. OC gpt-6-luna 直连
                    2. OC gpt-6-luna @机场   ← 直连 403 才走它
-DeepSeek-4.1-Flash 1. WB cn → 2. OC 直连 → 3. OC @机场 → 4. QW 直连
+DeepSeek-4.1-Flash 1. WB cn → 2. QW 直连
 ```
 
 - zgate 把地区受限的 403 当「换出口」处理，不是「这一跳坏了」；冷却键 `hopKey`
   里含 proxy，否则直连那跳的 403 会把机场跳一起冷却掉（= 兜底被吃掉）。
-- 机场孪生跳排在 `QW` 尾跳之前、紧跟 OC 直连跳；磁盘活数据链为 `WB → OC → OC@机场 → QW`。
+- 机场孪生跳（存在时）排在链中间；当前 `DeepSeek-4.1-Flash` 磁盘活数据链为 `WB → QW`（2026-12-26 实测 `chain_hops=2`）。
 - 改 `AIRPORT_PROXY` 时路由器侧必须同时有对应的 `listeners` 入站，
   否则这一跳直接连不上（见 ShellcrashRules `docs/ARCHITECTURE.md` §2（该文件无 2.2 小节））。
 - **这个出口只对经过 zgate 的请求生效**。同步脚本（`go_model_sync.py`）自己发探测、
@@ -327,7 +327,7 @@ QD 按峰谷计价（×`QD_FACTOR` 0.86）：夜里 valley 0.04 → 0.03，白�
 回退：删掉 `LOW_ORDER` 里的 `chat:qoder:Qwen3.8-Flash` 与两个 `MERGE_*` 常量里的
 `qwen3.8-flash`，再跑一次 `--apply`。
 
-### 3.4 聚合度实测（2026-11-17 历史快照，29 个别名；2026-12-06 现读 9 个别名 / 14 跳 / 0 处重复）
+### 3.4 聚合度实测（2026-11-17 历史快照，29 个别名；2026-12-26 现读 11 个别名 / 13 跳 / 0 处重复）
 
 口径：一个别名 = 一条链；聚合度 = 链上**去重后**的端点（`channel` + `base` + `upstream` 三元组），
 同端点写两遍不算备份。
@@ -338,12 +338,12 @@ QD 按峰谷计价（×`QD_FACTOR` 0.86）：夜里 valley 0.04 → 0.03，白�
 | 2 | 3 | `DeepSeek-4.1-Flash`（WB→QW）、`HY4-Flash-Free`（WB→OC）、`Qwen-3.8-Flash`（QD→OC） |
 | 1 | 24 | 其余 |
 
-链上共 49 跳、去重 36 跳（历史值；2026-12-06 现读 14 跳且已全去重）：**13 处是同一 (base, upstream, price) 写两遍**，不提供额外可用性
+链上共 49 跳、去重 36 跳（历史值；2026-12-26 现读 13 跳且已全去重）：**13 处是同一 (base, upstream, price) 写两遍**，不提供额外可用性
 （失败时还会在同一端点再试一次），属于白试。涉及 `GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`
 `HY4-Flash-Free`、`Qwen-3.8-Flash` 各 1 跳，以及 9 个 OC 单渠道模型的 `OC>OC`。`
 生成时对 chain 按三元组去重一次即可。
 
-端点分布（2026-11-17 历史值；2026-12-06 现读链上 WB 7 / QW 3 / QD 4，OC 与本地 relay 8789 均 0 跳——OC 渠道 2026-11-18 整渠道关闭）：WB `127.0.0.1:7863` 7 处、OC 直连 `opencode.ai/zen/go` 26 处、OC 本地 relay `127.0.0.1:8789` 9 处、`
+端点分布（2026-11-17 历史值；2026-12-26 现读链上 WB 7 / QW 3 / QD 3，OC 与本地 relay 8789 均 0 跳——OC 渠道 2026-11-18 整渠道关闭）：WB `127.0.0.1:7863` 7 处、OC 直连 `opencode.ai/zen/go` 26 处、OC 本地 relay `127.0.0.1:8789` 9 处、`
 QD `127.0.0.1:8790` 4 处、QW 1 处（GM 线路已移除）。
 
 **9 个模型只挂本地 relay**（`big-pickle`、`DeepSeek-4.1-Flash-Free`、`flint-40b`、`GLM-5.3-Flash-Free`、`
@@ -362,7 +362,7 @@ token 里 86% 是 `DeepSeek-4.1-Flash` 一个模型，高耗组 16 条全部零�
 
 | 组（providerId） | 装什么 | 判定 |
 |---|---|---|
-| **主力** `opencode-go-chat` | `HY4`（WB 单跳 0.29，竞技榜建模 #8 / 网页 #10）+ `DeepSeek-4.1-Flash`（四跳链：WB → OC → OC@机场 → QW）+ `Qwen-3.8-Max`（贵备份，QD 单跳 0.17；OC 同名跳缺价未收录）+ 竞技榜达标的两条（`MiMo-2.6-Flash` / `Space-Bunny`） | `MAIN_IDS`，键是 `<协议>:<上游 id>`（可写显式渠道，如 `chat:qoder:Qwen3.8-Max`），**不受价格上限约束**；白名单点名但配置里没有的型号会补建条目（见 §6） |
+| **主力** `opencode-go-chat` | `HY4`（WB 单跳 0.29，竞技榜建模 #8 / 网页 #10）+ `DeepSeek-4.1-Flash`（两跳链：WB → QW；2026-12-26 实测）+ `Qwen-3.8-Max`（贵备份，QD 单跳 0.17；OC 同名跳缺价未收录）+ 竞技榜达标的两条（`MiMo-2.6-Flash` / `Space-Bunny`） | `MAIN_IDS`，键是 `<协议>:<上游 id>`（可写显式渠道，如 `chat:qoder:Qwen3.8-Max`），**不受价格上限约束**；白名单点名但配置里没有的型号会补建条目（见 §6） |
 | **免费** `opencode-go-chat-free` | 真免费条目（2026-10-28 快照 4 条：HY3 / HY4-Free / Beam / Iceman，现网条数以 --check 输出为准） | 链路最低价 = 0；组内 `HY` 前缀置顶，其余按价格升序 |
 | **省钱** `opencode-go-chat-fast` | **每个厂商 1–2 个最具代表性的现行产品**（当前 8 条）；前旗舰/上一代一律不收录 | 命中 `LOW_PICKS` 即进组，**不受 `LOW_MAX` 价格上限约束**（所以 MiMo-2.6-Pro 0.13 能在组里）；名单外另有一条 **自动补位**（见下） |
 | ~~高耗~~ | 已删除 | 不在两个名单里且价格 > 0.11 → **不收录** |
@@ -372,16 +372,16 @@ token 里 86% 是 `DeepSeek-4.1-Flash` 一个模型，高耗组 16 条全部零�
 
 > **2026-11-10 现行口径校准（上表与本节以下数条是 2026-10-28 快照）**：
 > 用户 2026-11-10 把主力收敛为「仅 DeepSeek」——`MAIN_ORDER`
-> （`tools/model_alias.py:106-128`）现为 `DeepSeek-4.1-Flash`（0.11）；原 4 条
+> （`tools/model_alias.py:189`）现为 `DeepSeek-4.1-Flash`（0.11）；原 4 条
 > CP 主力档随反代整体下架。`HY4`（`cn:hy4std` 0.29）与 `Qwen-3.8-Max`
-> （`qoder:Qwen3.8-Max` 0.43）已下沉省钱组（`LOW_ORDER:146-163`）。竞技榜候选由
+> （`qoder:Qwen3.8-Max` 0.43）已下沉省钱组（`LOW_ORDER:223`）。竞技榜候选由
 > `MAIN_UPSTREAM_HINTS = ("deepseek",)` 过滤，`MiMo-2.6-Flash` /
-> `Space-Bunny` 不再回灌主力。省钱组现行 **12 条**，`MiMo-2.6-Pro` 随价格源为
-> **0.19**（`OC_PRICES:253`），不是上表的 0.13；上表「当前 8 条」同为旧快照。
+> `Space-Bunny` 不再回灌主力。省钱组现行 **8 条**，`MiMo-2.6-Pro` 随价格源为
+> **0.19**（`OC_PRICES:381`），不是上表的 0.13；上表「当前 8 条」同为旧快照。
 > 分组真值以 `python tools/model_alias.py --check --arena` 输出与
 > `%LOCALAPPDATA%/ModelBus/current-models.json` 为准。§4.2 的「分数 ≥ DeepSeek
 > 基准 95% + 积分 ≤ 0.11」是榜单候选筛选（`tools/arena_leaderboard.py`），与
-> `SCORE_MIN_INTEL = 85.0` / `SCORE_MIN_VALUE = 1.0`（`tools/model_alias.py:176-177`，
+> `SCORE_MIN_INTEL = 85.0` / `SCORE_MIN_VALUE = 1.0`（`tools/model_alias.py:278-279`，
 > 白名单分数替代门槛）是两处不同功能的阈值，不要互相套用。
 
 三条硬口径：
@@ -389,7 +389,7 @@ token 里 86% 是 `DeepSeek-4.1-Flash` 一个模型，高耗组 16 条全部零�
 - **名单的键必须带协议**（`chat:cn:deepseek-v4.1-flash`）。同一型号会以 chat 与
   messages 两种形态同时存在（千问桥接版），只写型号名会把两条一起吸进主力。
 - **跨协议合并是例外而非默认**：`MERGE_ACROSS_PROTOCOL` 里的型号（目前
-  `deepseek-v4.1-flash` 与 `qwen3.8-flash`）把 chat 与 messages 跳并成一条链，
+  `deepseek-v4.1-flash`、`qwen3.8-flash`、`qwen3.8-max`）把 chat 与 messages 跳并成一条链，
   每跳自带 `protocol`，路由逐跳派发。`CHANNEL_RANK` 再把指定渠道钉到链尾（QW rank 2），实现「先把月度额度用完，再用
   一年期预付额度」。
 - **主力豁免价格上限**：白名单点名的条目不受 `LOW_MAX` 价格闸约束（现行主力仅 DeepSeek 0.11；历史上 `Qwen-3.8-Max` 0.17 曾是贵备份，2026-11-09 已下沉省钱组、现价 0.43），名单外超限模型一律不收录，
@@ -459,7 +459,7 @@ python tools/model_alias.py --slot auto --apply
 1. **人工**：`model_alias.py` 里的 `MAIN_IDS`，按厂商/额度/协议挑，不随榜单变；
 2. **榜单（opt-in）**：`tools/arena_leaderboard.py` 拉 ArenaGalleri 实时榜，按
    「分数 ≥ DeepSeek 基准 95%、积分 ≤ 0.11、非临时、≥50 局、积分 > 0」筛出候选，
-   写 `~/.zcode/v2/arena-main.json`；`model_alias.py` 默认读它，任意一跳命中
+   写 `~/.zcode/v2/arena-main.json`；`model_alias.py` 只在 `--arena` 时读它，任意一跳命中
    `(channel, upstream)` 就放进主力。
 
 ```bash
@@ -486,8 +486,7 @@ python tools/model_alias.py --no-arena --apply        # 回到纯人工主力（
 - 工具调用双向转换：`tools` / `tool_calls` / `tool_use` / `function_call`；
   流式下 `content_block_start`(tool_use) → `input_json_delta` → chat
   `tool_calls` 增量，收尾 `finish_reason` 为 `tool_calls`。
-- **只有链尾跳走流式**：前面某跳失败还要能回落，已写出的半截 SSE 收不回来，
-  所以非尾跳仍整段缓冲后一次写出。
+- **每一跳都走流式**：router 每跳都设 `Stream/OnChunk`（`router.go:1972-1989`）；口径正本见 [QWEN.md](QWEN.md) §7.1。
 - 上游在写出任何 chunk 前就报错（4xx/5xx）时，桥接器把真实错误码经 JSON
   回给客户端，不会留下一个挂起的空流。
 - **空闲看门狗**：上游连上后连续 30 秒没有任何字节，桥接器主动断开并返回
@@ -552,7 +551,7 @@ python tools/model_alias.py --check --arena --scores \
   会触发下一跳；没有下一跳时才报 502。
 - `deepseek-v4-flash-vision-exp` 没有公布价格，暂不收录；`minimax-m2.7` 价格已公布
   （$0.30/$1.20 → 积分 0.22），2026-10-26 起收录。
-- 桥接模型已改为流式（§5）；**非链尾跳**仍是整段缓冲，这是为回落安全付出的代价。
+- 桥接模型已改为流式（§5）；口径正本见 [QWEN.md](QWEN.md) §7.1（router 每跳设 `Stream/OnChunk`）。
 - 上游自己不流式时（实测 Qoder 渠道整段缓冲，首字 ~32s），桥接器无法改变，
   只能等上游；这类慢模型不要放进主力。
 - 别名表是本地活数据，不入库；`provider_config.json` 与备份同样不入库。
@@ -595,7 +594,7 @@ python tools/model_alias.py --check --arena --scores \
 | 56 | WB 面板对话目录条目（cn 22 + global 34）；网关未重启时只有 34 个 global | `/panel/api/models` |
 | 72 | 历史 id → 现值 id 的映射条数（legacy 命名空间） | `model-alias-map.json` `legacy` |
 
-现网真值（2026-11-25 实测，hydrogen 删除后）：canonical 9 / legacy 46；catalog_total 随上游目录浮动，以 `/v1/models?scope=` 现读为准。
+现网真值（2026-12-26 实测）：canonical 11 / legacy 46；catalog_total 随上游目录浮动，以 `/v1/models?scope=` 现读为准。
 
 `canonical` / `legacy` 分段与 91 = 19 + 72 在 [ROUTING-POLICY.md](ROUTING-POLICY.md) §scope 表已有，本节只补「四数并列 + 42 跳 + 56 面板」的对照与判据（四数实测 2026-11-13，56 面板为 2026-11-11 面板口径，会随上游目录漂）。
 

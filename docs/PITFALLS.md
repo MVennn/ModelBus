@@ -37,8 +37,7 @@ ZCode 的 provider 由 `api.type` 决定端点。**把模型塞进错误协议�
 `Authorization: Bearer <key>`，`anthropic/messages` **只认** `x-api-key: <key>`。
 用 Bearer 打 messages 会 401 `Go requires a credential`。
 
-**解法**：按协议分 provider（本仓的「主力 / 免费 / 低耗 / 高耗 / 对话 / 响应」就是
-这么分的），模型清单见 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §2。
+**解法**：按协议分 provider（本仓现为 3 个统一入口 provider：`opencode-go-chat` / `-chat-free` / `-chat-fast`；模型清单见 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §2，旧的六个分组名已废弃）。
 
 ---
 
@@ -240,7 +239,7 @@ WorkBuddy 网关更糟一层：它的出站逻辑**只**重写 `reasoning_effort
 写 `cache/wb_pricing.json`（写前自动备份），并打印**倍率变化 / 新增 / 下架**的摘要。
 
 ```bash
-cd workbuddy
+cd providers/workbuddy
 python workbuddy_fetch_pricing.py            # 写入
 python workbuddy_fetch_pricing.py --dry-run  # 只看差异
 ```
@@ -260,10 +259,10 @@ python workbuddy_fetch_pricing.py --dry-run  # 只看差异
 模型级 `modelConfigRules` 只有 `enabled` / `properties` / `optionSpecs`，**没有** `baseUrl`。
 一个 provider 下的所有模型共用同一个上游地址和 key，不能按模型换上游。
 
-**解法**：本仓用 `gateways/zgate` 做本地入口 —— 四个 chat provider 指向
+**解法**：本仓用 `gateways/zgate` 做本地入口 —— 3 个统一入口 provider 指向
 `http://127.0.0.1:7871/v1`，路由按 model 前缀把 `cn:` / `global:` 转到 WorkBuddy 网关，
-其余转到 OpenCode-Go。代价是多一个常驻进程；它随 ZCode 起停（见
-[MAINTENANCE.md](MAINTENANCE.md) §8）。**不要把路由端口暴露到公网**，也不要把两个
+其余转到 OpenCode-Go。代价是多一个常驻进程；它由独立计划任务 `ModelBus-zgate-watchdog` 保活，不随 ZCode 起停（见
+[ZGATE-LIFECYCLE.md](ZGATE-LIFECYCLE.md)）。**不要把路由端口暴露到公网**，也不要把两个
 上游的 key 混进同一个 provider。
 
 ## 13. 凭据扫描的占位符不能整行放行
@@ -383,7 +382,7 @@ prune。它同时也认不出这些模型已经配置过，会把整个 Go 目�
   `cmd /c` 拉起 zgate** —— 这样起的进程落在 CMD/DSH 会话的 Job Object 里，会话结束整棵进程树
   被回收（实测 2s 内消失）。换版流程、单计划任务自启与失败回滚正本见
   [ZGATE-LIFECYCLE.md](ZGATE-LIFECYCLE.md)；`/admin/reload` 只热加载 `zgate.json` 的策略 /
-  空闲 / 窗口，换 Go 代码必须重启实例（`gateways/zgate/internal/supervisor/supervisor.go:473`）。
+  空闲 / 窗口，换 Go 代码必须重启实例（`gateways/zgate/internal/supervisor/supervisor.go:510`（`Supervisor.ApplyConfig`））。
 
 ## 21. 上游握手超时留 15s，会把一次失败拖成长尾 【通用】
 
@@ -719,7 +718,7 @@ prune。它同时也认不出这些模型已经配置过，会把整个 Go 目�
 
 ## 37. 探活写了三年没人调用：结果文件不存在、没有时间戳、顺序还反了 【通用】
 
-- **现象**：`model_alias.py --probe-file` 有完整的消费逻辑（现 `tools/model_alias.py:2643-2648`：读探活结果 → `_fresh_probe()`（`:1183`）判新鲜度 → 非 ok 的条目从分组里剔除），可 `moonshotai/kimi-k3-free` 在 2026-10-27 被上游 retired 之后，
+- **现象**：`model_alias.py --probe-file` 有完整的消费逻辑（现 `tools/model_alias.py:1280` 的 `_fresh_probe()` 判新鲜度 → 非 ok 的条目从分组里剔除；旧行号 2643-2648 / 1183 已漂），可 `moonshotai/kimi-k3-free` 在 2026-10-27 被上游 retired 之后，
   还稳稳占着免费组的位置，每次调用 502。`sync-models.ps1` 里 grep `model_probe`
   零命中 —— 结果文件从来没被生成过。
 - **三个坑叠在一起，只修一个都不生效**：

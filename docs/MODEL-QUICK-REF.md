@@ -93,7 +93,7 @@
 
 ## 调用硬约束
 
-所有请求必须带 `x-opencode-session`（缺了报 `Request is missing x-opencode-session and cannot be routed efficiently`）；Cloudflare 会拦默认 Python UA。ZCode 会自动带头，其他客户端见 `scripts/opencode-header-proxy.js`。
+所有请求必须带 `x-opencode-session`（缺了报 `Request is missing x-opencode-session and cannot be routed efficiently`）；Cloudflare 会拦默认 Python UA。ZCode 会自动带头，其他客户端见 `providers/opencode-go/ops/opencode-header-proxy.js`。
 
 **鉴权头分协议**：`chat/completions` 和 `responses` 认 `Authorization: Bearer <apiKey>`；`anthropic/messages` 只认 `x-api-key: <apiKey>`（用 Bearer 会 401 `Go requires a credential`）。
 

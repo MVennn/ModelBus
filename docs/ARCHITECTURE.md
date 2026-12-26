@@ -111,7 +111,7 @@ ZCode ──▶ 127.0.0.1:7871  zgate (Go, ~20 MB)
 - **子进程用 Windows Job Object 托管**：`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`，
   zgate 崩了/被结束，子进程一起收掉，不会留孤儿（现在靠 PowerShell 启动时对账清理）。
 - **单飞（single-flight）拉起**：同一通道并发首请求只触发一次启动，其余请求排队等
-  健康检查就绪（`zgate.json` 的 `startTimeoutSeconds`：WB 30 s / Qoder 40 s，源码缺省 25 s，超时返回 503 而不是挂死）。
+  健康检查就绪（`zgate.json` 的 `startTimeoutSeconds`：WB 90 s / Qoder 40 s，源码缺省 25 s，超时返回 503 而不是挂死）。
 - **崩溃重启**：带指数退避（1s → 2s → 4s → … → 60s，见 `internal/supervisor/supervisor.go`）；
   `failCount` 只喂给退避计算；`/health` 四段 upstream 各带 `base` / `key` / `child` / `state` / `last_error`（本地 child 取 `sup.States()`，远程由 key 推 `up` / `no_key`），`children` 段是 `sup.States()` 原样（含 `state` / `pid` / `idle_s` / `last_error`）。
 
@@ -495,7 +495,7 @@ WB 冷启动 1.6 秒，Qoder 由 zgate 启动后 `/ping` 200。
 |---|---|
 | 两个 child 都改 `ondemand` | ZCode 启动后不再自动起 Qoder；7863 / 8790 平时都是空的 |
 | 新增 `children.*.windows` | 本地时间 `HH:MM-HH:MM`，支持跨午夜；窗内等同 `always`，窗口结束再按 `idleSeconds` 回收 |
-| 默认窗口 | WB：`08:58-09:15`、`09:58-10:15`、`20:58-21:15`、`21:58-22:15`；Qoder：三档（9 / 21 / 22 点） |
+| 默认窗口 | WB：`08:58-09:15`、`09:58-10:15`、`11:57-12:12`、`20:58-21:15`、`21:58-22:15`；Qoder：三档（9 / 21 / 22 点） |
 | 空闲阈值降到 300 秒 | 一次对话结束后 5 分钟内回收 |
 | 新增 `zgate reload` + `POST /admin/reload` | 改策略/窗口/阈值不用重启；新增 child、监听地址、上游 base 仍需重启 |
 

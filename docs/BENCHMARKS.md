@@ -375,8 +375,8 @@ WorkBuddy 倍率 **0.11**。
 
 **不要**把 `-next`、`-1017`、`-max` 当同模型。当前对不上的有：
 
-- `qwen3.8-flash`：榜上只有 `qwen3.8-flash-next`，不是同一个模型；它的主力资格
-  来自 §5 的另一套榜（总分 372.95）。
+- `qwen3.8-flash`：榜上只有 `qwen3.8-flash-next`，不是同一个模型；按当前分组（`current-models.json`，2026-12-25 生成）它在**免费**组，不是主力；
+  §5 的另一套榜给 372.95 分。
 - `minimax-m3.1-flash`：榜上只有 `minimax-m3.1`，无法确认是不是 Flash 档，暂不匹配。
 
 对不上的模型保持人工分组，不会被自动降级。
@@ -386,7 +386,7 @@ WorkBuddy 倍率 **0.11**。
 ```bash
 python tools/arena_leaderboard.py --refresh          # 只看候选，不落盘
 python tools/arena_leaderboard.py --refresh --write  # 写 arena-main.json
-python tools/arena_leaderboard.py --refresh --apply  # 写候选并重写四组
+python tools/arena_leaderboard.py --refresh --apply  # 写候选并重写三组
 python tools/arena_leaderboard.py --status           # 看已保存的候选
 ```
 

@@ -79,7 +79,7 @@ python tools/model_visibility.py show --all                 # 清空名单（全
 - `hide --channel OC` 是**渠道级真开关**：写 `channels.OC`，同时把主渠道为 OC 的型号写进 `models`
   做选择器隐藏；重投影后 alias map 里所有 OC 跳被移除、纯 OC 型号整条消失，zgate 热加载立即生效（不用重启）。
 - `--channel` 按 alias map 的**主渠道**（`models[<id>].channel`）筛型号，不是「链上出现过」；
-  但渠道开关本身作用于**所有 chain 跳**（含回落跳）。所以 `HY4-Flash-Free`（主渠道 WB、链上有 OC）
+  但渠道开关本身作用于**所有 chain 跳**（含回落跳）。所以 `GLM-5.3-Flash`（主渠道 WB、链上有 OC）
   不会被写进 `models`，但它的 OC 回落跳会被 `channels.OC` 移除，chain 收窄成 WB-only —— 正是「隐藏 OC」的本意。
 - `show --channel OC` 对称清除 `channels.OC` 与对应型号，重投影后跳自动插回（靠 alias 条目里的 `full_chain` 快照，见下）。
 - `--dry-run` 只打印选中了谁；`--no-sync` 只写名单不投影。
@@ -123,11 +123,11 @@ python tools/model_visibility.py show --all                 # 清空名单（全
 
 ## 自动任务
 
-隐藏模型时通常要一起停掉每日重写模型表 / 守护 OC 免费代理的计划任务：
+隐藏模型**不用**停每日同步：`model_alias.py` 与 `dsh_sync.py` 都读 hidden 名单（`hidden_sets()` / `load_hidden()`）并跳过，隐藏是幂等的。
 
 | 任务 | 与 OC 线的关系 | 隐藏时 |
 |---|---|---|
-| `ModelBus 模型同步`（每日 12:00） | 重写 provider_config / alias map / DSH 投影 | 停用 |
+| `ModelBus 模型同步`（每日 12:00） | 重写 provider_config / alias map / DSH 投影 | **保留**（同步自动尊重 hidden 名单） |
 | ~~`ModelBus-zen-relay-watchdog`~~（已删除） | 原守护 8789 的 OC Zen 免费档代理 | 无需处理（2026-12-14 随 zen-relay 删除） |
 | `ModelBus-zgate-watchdog`（登录 + 每分钟） | 网关本体，WB / QD 线也靠它 | **保留** |
 
@@ -154,10 +154,10 @@ OC（OpenCode Go）订阅暂停续费。最初按主渠道 `OC` 藏了 18 个纯
 python tools/model_visibility.py hide --channel OC --reason "OC 订阅暂停续费（2026-11-17），先藏起来不删"
 ```
 
-结果（2026-11-18 快照）：DSH 投影从 3 组 29 个型号降到 3 组 11 个（主力 2 / 免费 2 / 省钱 7）；2026-12-06 现读为 9 个别名 / providerModelRules 9 条，与本快照不同，以现读为准，`DeepSeek-4.1-Flash-OC` 一并消失。
-保留的都是主渠道为 WB / QD 的型号：`DeepSeek-4.1-Flash`（WB→QW）、
-`HY4-Flash-Free`（WB）、`HY4` / `GLM-5.3-Flash` / `MiniMax-M3.1-Flash` / `HY4-Flash` / `Space-Bunny`（WB）、
-`Qwen-3.8-Max` / `Qwen-3.8-Flash`（QD）。
+结果（2026-11-18 快照）：DSH 投影从 3 组 29 个型号降到 3 组 11 个（主力 2 / 免费 2 / 省钱 7）；2026-12-26 现读为 11 个别名 / providerModelRules 11 条（主力 1 / 免费 2 / 省钱 8），以现读为准，`DeepSeek-4.1-Flash-OC` 一并消失。
+保留的都是主渠道为 WB / QW / QD 的型号：`DeepSeek-4.1-Flash`（WB→QW）、
+`HY4.1-Flash-Free` / `HY4.1-Flash` / `GLM-5.3-Flash` / `MiniMax-M3.1-Flash` / `Space-Bunny`（WB）、
+`Qwen-3.8-Max`（QW→QD）/ `Qwen-3.8-Flash`（QW）/ `DeepSeek-4-Pro` / `DeepSeek-4-Flash`（QD）。
 
 恢复：
 

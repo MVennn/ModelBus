@@ -134,21 +134,21 @@
 
 | scope | 返回 | 用途 |
 |---|---|---|
-| canonical（缺省） | 统一名（当前 9 条，2026-11-26 实测，hydrogen 删除后；以 /v1/models?scope=canonical 现读为准） | 客户端该用的那张表 |
-| legacy | 旧 id（当前 48 条，2026-11-25 实测；以 /v1/models?scope= 现读为准） | 历史兼容，`canonical_id` 指回统一名 |
+| canonical（缺省） | 统一名（当前 11 条，2026-12-26 实测；以 /v1/models?scope=canonical 现读为准） | 客户端该用的那张表 |
+| legacy | 旧 id（当前 46 条，2026-12-26 实测；以 /v1/models?scope= 现读为准） | 历史兼容，`canonical_id` 指回统一名 |
 | all | 两边都要 | 排障 / 对账 |
 
 返回体带 `scope`、`total`、`catalog_total` 三个字段，语义分清楚：
 
 | 字段 | 含义 | 例（canonical） |
 |---|---|---|
-| `total` | **本次返回**的条数，客户端直接拿来数「我有几个模型」 | canonical 9（2026-11-25 实测，hydrogen 删除后） |
-| `catalog_total` | 全部两拨加起来的条数，对账用 | 55（2026-11-26 实测，hydrogen 删除后） |
-| `data` | 本条 scope 的条目 | canonical 9 / legacy 46 条（2026-11-25 实测，hydrogen 删除后） |
+| `total` | **本次返回**的条数，客户端直接拿来数「我有几个模型」 | canonical 11（2026-12-26 实测） |
+| `catalog_total` | 全部两拨加起来的条数，对账用 | 57（2026-12-26 实测） |
+| `data` | 本条 scope 的条目 | canonical 11 / legacy 46 条（2026-12-26 实测） |
 
 两个数混成一个会让 10 条的响应写着 56，看起来像分页没给完 —— 2026-11-10 首版就是这样（当时 20 / 93），当晚拆开。
 未知 scope 回 400 `invalid_request_error`，不静默退回默认（拼错才不会被藏住）。
-改默认值是一个**对外行为变更**：老客户端如果依赖「一口气拿到全部 55 条」（2026-11-26 实测，hydrogen 删除后），需要显式写 `?scope=all`。
+改默认值是一个**对外行为变更**：老客户端如果依赖「一口气拿到全部 57 条」（2026-12-26 实测），需要显式写 `?scope=all`。
 
 ---
 
@@ -157,7 +157,7 @@
 | 段 | 字段 | 读它干什么 |
 |---|---|---|
 | early | enabled / window_ms / keepalive_s / wrapped / passed_in_window / committed / keepalives / failed_after_wait | 提前交卷到底救了多少请求；window_ms 是**当前生效值**（0 = 关） |
-| chain | budget_s | 链预算实际生效值 |
+| chain | budget_s | 链预算实际生效秒数（0 = 不限；文件 `chainBudgetSec<=0` 时为 0） |
 | guard | enabled / mode / channels / skipping | 思考守卫当前档位、哪些渠道算「会思考」、哪些模型正在被跳过 |
 | race | hops / disabled | 每跳的首块观测（`rankedChain` 发车顺序的依据） |
 | hops | 每个 `渠道 · 上游 · 代理` 一条：try / ok / busy / e5xx / silent / no_first_block | 「3.8 最近到底行不行」的唯一直接答案：`ok/try` 是成功率，`silent` 高=上游不回头（本地超时），`e5xx` 高=上游在报错。自进程启动累计，不因冷却清零 |
@@ -207,7 +207,7 @@
 
 代价（已知且接受）：上游若真的挂死，请求会一直挂着直到客户端自己断开；`/health.race.hops` 不记录串行跳的首字耗时（该计数只在竞速路径里埋），想量 3.8 的分布要看日志的 `(1/7)` 到首帧时间。
 
-### 8.2 3.8 优先的冷却账（2026-11-11 10:47；GM 渠道 2026-11-25 起退役，本节为历史值——现役 channelPolicy 只有 WB/OC/QD/QW，以 `zgate.json` 现读为准）
+### 8.2 3.8 优先的冷却账（2026-11-11 10:47；GM 渠道 2026-11-25 起退役，本节为历史值——现役 channelPolicy 只有 WB/OC/QD（QW 有 upstream 但无 channelPolicy），以 `zgate.json` 现读为准）
 
 用户口径：AIS 按**次**计费（不是 token）、优先 3.8、兜底只是兜底。在这个口径下「冷却」就是
 **强制降级期** —— 冷却表命中时 `attemptChain` 直接 `fail("冷却中")` 换下一跳，这几秒到几分钟里
@@ -245,7 +245,7 @@ authFailCooldownHours = 0 → 不做渠道级禁用。
 3. 实机：`curl -s 127.0.0.1:7871/health` 看 early / chain / guard / upstream / hops 五段
    （`hops` 里各跳的 `ok/try` 反映该跳最近到底行不行）
    （`early.wrapped` 随流式请求增长 = 观测接上了；`guard.mode` 应等于 `zgate.json` 里的档位）；
-   `curl -s "127.0.0.1:7871/v1/models?scope=canonical"` 应 `total=9 / catalog_total=55`、`?scope=legacy` 应 `total=46`、`?scope=bad` 应 400（2026-11-27 实测；`total` 随隐藏名单变、`catalog_total` 随上游目录走，两个都会自己变，别写死当契约）。
+   `curl -s "127.0.0.1:7871/v1/models?scope=canonical"` 应 `total=11 / catalog_total=57`、`?scope=legacy` 应 `total=46`、`?scope=bad` 应 400（2026-12-26 实测；`total` 随隐藏名单变、`catalog_total` 随上游目录走，两个都会自己变，别写死当契约）。
 4. 二进制层：换版只走 `tools/zgate-lifecycle/restart-zgate.cmd`（编译候选 → 停旧 → 原子替换 → 健康检查 → 失败回滚）。
 5. 回退：配置问题改 `zgate.json` 加 reload；代码问题 `git revert` 后跑同一条换版脚本。
 

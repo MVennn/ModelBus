@@ -64,7 +64,7 @@ python -c "import json,os; c=json.load(open(os.path.expanduser('~/.zcode/v2/prov
 
 ```bash
 # 1) 看 ZCode 会给这个模型发什么（复刻引擎规则，算真实 body）
-cd workbuddy
+cd providers/workbuddy
 node effective_body.js <model-id>
 
 # 2) 看这个模型归在哪个 provider、什么协议
@@ -132,13 +132,13 @@ python -c "import json; d=json.load(open('providers/workbuddy/cache/wb_zcode_pro
 
 **排查**
 
-```bash
-# 1) 看探测结果原始数据
-python -c "import json; d=json.load(open('providers/opencode-go/probe/results/20261019/probe_results.json',encoding='utf-8')); [print(k, v.get('status'), (v.get('err') or '')[:80]) for k,v in d.items() if v.get('status')!=200]"
+# 1) 探测原始结果：先找最新的（20261019 目录已清理）
+Get-ChildItem providers/opencode-go/probe/results -Recurse -Filter probe_results.json -ErrorAction SilentlyContinue |
+  Sort-Object LastWriteTime | Select-Object -Last 1
 
-# 2) WorkBuddy 侧：看探测缓存的状态分布
+# 2) WorkBuddy 侧：缓存缺失就先重跑 probe 生成（wb_zcode_probe.json 当前未保留）
+python providers/workbuddy/workbuddy_probe.py --sleep 20
 python -c "import json,collections; d=json.load(open('providers/workbuddy/cache/wb_zcode_probe.json',encoding='utf-8')); print(collections.Counter(v.get('status') for v in d.values()))"
-```
 
 **原因 / 解法**
 
@@ -213,7 +213,7 @@ for f in [p]+b:
 | 原因 | 适用范围 | 解法 |
 |---|---|---|
 | **ZCode 界面保存时整份写回** | **【通用】** | 写配置期间不要在界面里改；重新跑脚本 |
-| `workbuddy_sync.py` 默认**合并**到五个 OpenCode chat 组；`--separate` 才整条替换四个 `workbuddy-*` provider | **【实例 B】** | 统一模式只动 WorkBuddy 模型与五个 chat 组的 `baseUrl`；分离模式会冲掉 `workbuddy-*` 上手工加的模型 —— 加完要重跑脚本，别手改配置 |
+| `workbuddy_sync.py` 默认**合并**到 3 个统一入口 provider（`opencode-go-chat` / `-chat-free` / `-chat-fast`，见 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md)）；`--separate` 的旧 4 个 `workbuddy-*` 只是兼容分支 | **【实例 B】** | 统一模式只动 WorkBuddy 模型与 3 个统一 provider 的 `baseUrl`；不要手改配置 |
 | `go_model_sync.py` 把新模型追加到**组尾**，打乱了手工排的顺序 | **【实例 A】** | 组内顺序由脚本按版本号倒序排；要固定顺序就改脚本后重跑 |
 | 别的脚本 / 别的会话也在写同一份配置 | **【通用】** | 同一时间只跑一个写入者 |
 
@@ -346,7 +346,7 @@ schtasks /query /tn "ModelBus-zgate-watchdog" /fo LIST
 
 | 原因 | 解法 |
 |---|---|
-| zgate 没在跑（没装自启 / 被杀） | 前台 `gateways/zgate/zgate.exe serve` 看报错；再跑 `tools/zgate-lifecycle/install-lifecycle.ps1` 校正计划任务，或 `schtasks /run /tn "ModelBus-zgate-watchdog"` 立即拉起（本机账户非提权时改任务会「拒绝访问」，只能 `/query`、`/run`；`zgate.exe install` 只管旧的启动文件夹快捷方式，正常不跑） |
+| zgate 没在跑（没装自启 / 被杀） | `gateways/zgate/zgate.exe status` 看状态；`schtasks /run /tn "ModelBus-zgate-watchdog"` 拉起（代理会话不要在前台 serve，见 [MAINTENANCE.md](MAINTENANCE.md) §8.1）；再跑 `tools/zgate-lifecycle/install-lifecycle.ps1` 校正计划任务，或 `schtasks /run /tn "ModelBus-zgate-watchdog"` 立即拉起（本机账户非提权时改任务会「拒绝访问」，只能 `/query`、`/run`；`zgate.exe install` 只管旧的启动文件夹快捷方式，正常不跑） |
 | 7871 被别的进程占着 | `zgate.exe serve` 会明确报「监听失败」；用 `netstat -ano \| findstr 7871` 找出占用者 |
 | 配置路径不对（`gateways/zgate/zgate.json`） | `zgate.exe status` 第一段会打印实际读到的配置、alias map 与日志路径 |
 | WorkBuddy 冷启动失败 | 看 `%LOCALAPPDATA%\ZCodeGateway\workbuddy.stderr.log`；确认 `gateways/upstream/workbuddy/wb2api.exe` 与 `config.json` 存在（clone 整目录被 `.gitignore` 排除，**克隆后不会自带**，重建见 [MAINTENANCE.md](MAINTENANCE.md) §8.4） |
@@ -365,8 +365,8 @@ schtasks /query /tn "ModelBus-zgate-watchdog" /fo LIST
 
 ## 12. 所有 chat 模型 502 / 连不上 127.0.0.1:7871 【实例 B】
 
-**现象**：ZCode 里主力 / 免费 / 低耗 / 高耗 / 备用的模型都报 502 或 connection refused；
-对话 / 响应正常（这两个组直连 OpenCode-Go，不经过统一入口）。
+**现象**：ZCode 里三个统一入口 provider（`opencode-go-chat` / `-chat-free` / `-chat-fast`）的模型都报 502 或 connection refused；
+（旧文档的「对话 / 响应组」已不存在：统一路由后这三组全部经 127.0.0.1:7871。）
 
 **排查**
 
@@ -385,12 +385,12 @@ python -c "import os; p=os.path.join(os.environ['LOCALAPPDATA'],'ZCodeGateway','
 
 | 原因 | 解法 |
 |---|---|
-| 入口没起 | `gateways/zgate/zgate.exe serve` 前台启动排错，或 `tools/zgate-lifecycle/install-lifecycle.ps1` 校正计划任务（现行自启是 `ModelBus-zgate-watchdog`，见 :349） |
+| 入口没起 | `gateways/zgate/zgate.exe status` 看状态，要拉起用 `schtasks /Run /TN ModelBus-zgate-watchdog`（仅人工终端；代理会话勿用 serve），或 `tools/zgate-lifecycle/install-lifecycle.ps1` 校正计划任务（现行自启是 `ModelBus-zgate-watchdog`，见 :349） |
 | 7871 被别的进程占用 | `Get-NetTCPConnection -LocalPort 7871`；换 `ZGATE_LISTEN` 后同步改三组的 `baseUrl` |
 | 缺 OpenCode key | 设置 `OPENCODE_GO_KEY`，或检查 `provider_config.json` 里 OpenCode provider 的 `access.apiKey` |
 | 缺 WorkBuddy key | 设置 `WB_GATEWAY_KEY`，或检查 `gateways/upstream/workbuddy/config.json` 的 `api_key` |
 | 只有 WorkBuddy 模型 502 | 网关没起 / 没就绪；看 `gateway.stderr.log` |
-| 对话 / 响应正常，chat 全挂 | 就是路由问题；这两组不经过路由，所以能正常工作 |
+| 三个统一入口 provider 全挂 | 就是路由问题（统一后全部走 127.0.0.1:7871）；检查 zgate 进程与 `/health` |
 
 > `/health` 返回的 `key` 是布尔值（是否读到 key），**不会返回 key 本身**。
 > 路由只监听 `127.0.0.1`，不要改成 `0.0.0.0`。
@@ -424,9 +424,9 @@ python -c "import json,pathlib,urllib.request,urllib.error; ..."   # 复刻探�
 | 现象 | 原因 | 解法 |
 |---|---|---|
 | 18 个 `cn:*` / `global:*` 全部 400 `Model is unavailable` | **误报**：`go_model_sync.py` 的体检固定探 OpenCode-Go 的公共 API（`https://opencode.ai/zen/go/v1`），而这些模型在统一路由并组后由本机网关供给，OpenCode-Go 那边本来就没有 | 体检要按模型 id 前缀分流上游；在脚本改好前，**这 18 条不用管**，WorkBuddy 侧的真实状态看 `workbuddy_probe.py` 的结果 |
-| `beam-free` / `gpt-6-luna` / `gpt-5.6-luna` / `muse-spark-*` 403 `RegionError` | 出口 IP 落在不支持的地区。**本仓的出网代理在 OpenWrt 上（ShellCrash 透明代理），本机没有系统代理** | **2026-11-03 起体检自带机场复测**：直连 403 → 自动用 `AIRPORT_PROXY`（`10.0.0.1:7896`）再探一次，通过就保留并在报告里标 `⇄` / `[经机场]`；只有机场也不通才判「上游不可用」移除（[PITFALLS.md](PITFALLS.md) §35）。若两个出口都 403，再去查 OpenWrt 侧的 ShellCrash 规则 / 节点；**不要**在任务里加「先开梯子」这类前置条件 |
-| `mimo-v2.5-pro` 400 `Unsupported model` | 上游已下架该模型，与网络无关 | 无需手动处理：`go_model_sync.py --apply` 按「跑不通即清」直接移除，复通后自动加回 |
-| `longcat-2.0` / `longcat-2.5-preview-free` 402 `Endpoint is unavailable` | 上游端点不可用，与网络无关 | 同上：自动移除，等上游恢复后自动加回 |
+| `beam-free` / `gpt-6-luna` / `gpt-5.6-luna` / `muse-spark-*` 403 `RegionError` | 出口 IP 落在不支持的地区。**本仓的出网代理在 OpenWrt 上（ShellCrash 透明代理），本机没有系统代理** | **现行不再自动机场复测**：`go_model_sync.py` 的 `stale_reason` 不发请求，去留只看官方清单（[PITFALLS.md](PITFALLS.md) §35）。旧的「403 → AIRPORT_PROXY 复测 → 跑不通即清」流程已废；地区 403 由 zgate 的机场孪生跳处理。若两个出口都 403，再去查 OpenWrt 侧的 ShellCrash 规则 / 节点；**不要**在任务里加「先开梯子」这类前置条件 |
+| `mimo-v2.5-pro` 400 `Unsupported model` | 上游已下架该模型，与网络无关 | 去留只看上游官方清单：上游删了才会移除（不再「跑不通即清」，[PITFALLS.md](PITFALLS.md) §35） |
+| `longcat-2.0` / `longcat-2.5-preview-free` 402 `Endpoint is unavailable` | 上游端点不可用，与网络无关 | 同上：只看上游清单，上游恢复后自动加回 |
 | `cn:hy4-preview-f` / `global:hy4-preview-f` 没被收录 | **已修**：`rate_of` 原先只看原始 `credits`（免费条目为空串）→ 判成 `None` → 按「无公布倍率」排除 | 现改为优先用归一化的 `eff_rate` / `list_rate`，两个免费 `-f` 已进免代档（见 [MAINTENANCE.md](MAINTENANCE.md) §7 待办 7） |
 | `cn:deepseek-v4.1-flash` 503 `no_healthy_account` | 账号池里唯一那个 CN 账号上，该模型被 **6004 模型频率限制**锁住 | 查 `curl -sS http://127.0.0.1:7863/status` 的 `model_locks`（含 `unlock_at`），到点自愈；`global:` 同款通常正常 |
 
@@ -448,7 +448,7 @@ python providers/qoder/qoder_sync.py            # dry run：模型清单与 prov
 
 | 现象 | 怎么查 | 原因 / 解法 |
 |---|---|---|
-| 兼容投影配置里没有 `qoder:` 模型 | `ListModels`；看五个 chat 组里是否有 `qoder:` 前缀的 model id + model rule；`curl http://127.0.0.1:7871/health` 的 `qoder.key`；8790 `/v1/models` 是否可达 | 同步没写，或被 ZCode 界面整份写回覆盖。重跑 `qoder_sync.py --apply`，不要与界面同时保存 |
+| 兼容投影配置里没有 `qoder:` 模型 | `ListModels`；看 3 个统一 provider 里是否有 `qoder:` 前缀的 model id + model rule；`curl http://127.0.0.1:7871/health` 的 `qoder.key`；8790 `/v1/models` 是否可达 | 同步没写，或被 ZCode 界面整份写回覆盖。重跑 `qoder_sync.py --apply`，不要与界面同时保存 |
 | 请求 401 | `providers/qoder/.env.local` 的 `QD_API_KEY` 与 `gateways/upstream/qoder/accounts/settings.json` 是否一致；`--separate` 模式再看 provider_config 里的 `qoder` apiKey | 合并模式 key 只在 `.env.local` / 7871 路由；三处不一致时轮换后一起改，再重启 hub 与路由 |
 | 7871 `/health` 里 `qoder.key=false` 或 `qoder:` 请求 502 `Qoder key not configured` | 路由启动时没读到 `QD_API_KEY` | 确认 `providers/qoder/.env.local` 存在且可读，然后重启路由（zgate 会自动拉起） |
 | 502 / `10605` / `isQueued` | `/health` 的 `risk.queue`；`providers/qoder/qoder_probe.json` 的状态 | 上游排队，不是本地故障。免费 `Qwen3.8-Flash` 最容易中，`DeepSeek-Flash` 也会（64s 后 200，或 90s+ 后 502）。`--probe-file` 只看 `ever_ok`：曾 200 的模型遇排队仍保留，只有从未成功过的才会被排除 |
@@ -465,7 +465,7 @@ python providers/qoder/qoder_sync.py            # dry run：模型清单与 prov
 
 | 现象 | 怎么查 | 原因 / 解法 |
 |---|---|---|
-| 模型名变成 `WB:` / `OC:` / `QD:` | 四个 provider 的 `personalModelIds`；`~/.zcode/v2/model-alias-map.json` 的条数；`GET 7871/health` 的 `alias.models` | 正常；由 `tools/model_alias.py` 生成。名字不对就重跑它 |
+| 模型名变成 `WB:` / `OC:` / `QD:` | 3 个统一 provider 的 `personalModelIds`；`~/.zcode/v2/model-alias-map.json` 的条数；`GET 7871/health` 的 `alias.models` | 正常；由 `tools/model_alias.py` 生成。名字不对就重跑它 |
 | `OC:MiniMax-M3` / `OC:Beam` 400 `thinking` | `node providers/workbuddy/effective_body.js --provider-id <pid> <model>` 的 body 是否只剩 `max_completion_tokens` | 这两类模型需要空 map；`model_alias.py` 会从旧规则复制，丢了就重跑 |
 | 桥接模型 502 `bridge upstream error` | 7871 日志；OC key；请求头是否有 `x-opencode-session` / 正常 UA | 桥接器已带 `opencode-cli/1.0` + `unified-bridge`；检查 OpenCode key |
 | 旧 ID（`cn:` / `qoder:` / bare OC）还能用 | alias map 的 `legacy` | 正常，老会话兼容；价格变化时旧显示名也会进 legacy |
@@ -477,7 +477,7 @@ python providers/qoder/qoder_sync.py            # dry run：模型清单与 prov
 ## 16. 开机弹 cmd 控制台窗口（zgate 不是无窗版）【实例 B】
 
 **现象**：登录后弹出一个 cmd 控制台窗口，标题是快捷方式名「ModelBus zgate」；
-关掉它网关就死，四个 chat 组全 502。
+关掉它网关就死，3 个统一 chat 组全 502。
 
 **排查**
 

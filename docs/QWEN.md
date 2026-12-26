@@ -3,7 +3,7 @@
 > **一句话**：千问平台是**只提供 Anthropic Messages 协议**的直连上游，经 `zgate`
 > 协议桥接入免费组；免费额度是「每模型 1M tokens、2026-12-15 到期、用完即停」的试用池，
 > 由**四道漏斗**从 506 条额度里筛出 14 个真能用的模型，全部按 0 积分进免费组。
-> **「14 个」是 2026-10 快照**；2026-12-08 实测现役 3 个（DeepSeek-4.1-Flash / Qwen-3.8-Max / Qwen-3.8-Flash，均走 `QW` 尾跳），免费组只剩 `HY4-Flash-Free`（WB 链）。
+> **「14 个」是 2026-10 快照**；2026-12-26 实测：免费组 2 条（`HY4.1-Flash-Free` / `Qwen-3.8-Flash`），`Qwen-3.8-Max` 在省钱组（QW→QD），`DeepSeek-4.1-Flash` 在主力组（WB→QW）。
 >
 > **状态：已接入（2026-10-28）。** 本篇是接入正本；通用方法见
 > [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §0，命名与链路规则见 [MODEL-ALIAS.md](MODEL-ALIAS.md)。
@@ -22,7 +22,7 @@
 | 额度 | 两段：① 每模型 1M tokens 试用池，**2026-12-15** 到期；② ¥300 学生预付额度，**一年有效、到期作废** |
 | 「免费额度用尽即停」 | **已开启**（全部 506 个模型） |
 | 账单 | ¥0.00 |
-| 已收录 | **只保留 `deepseek-v4.1-flash` 一条跳**，并进主力链路尾跳（¥300 预付额度）。集合体与其它单型号 2026-10-29 全部下线 |
+| 已收录 | `deepseek-v4.1-flash`（主力链路尾跳）、`qwen3.8-max`、`qwen3.8-flash`（见 §4.6.2）。2026-10-29 其余集合体与单型号下线 |
 
 已收录（显示名 → 上游 id）：
 
@@ -196,21 +196,18 @@ python tools/model_alias.py --no-pools --apply           # 只要单型号，不
 
 ### 4.6.1 免费 DeepSeek 并进主力（2026-10-28）
 
-`DeepSeek-4.1-Flash` 现在是**一条四跳的链**（磁盘活数据口径），不是两个显示名：
+`DeepSeek-4.1-Flash` 现在是**一条两跳的链**（2026-12-26 实测），不是两个显示名：
 
 ```bash
 DeepSeek-4.1-Flash
   1. WB  cn:deepseek-v4.1-flash   chat      0.11   ← WB 固定链首（额度优先消费）
-  2. OC  deepseek-v4.1-flash      chat      0.11   ← WB 挂了 / 限流时
-  3. OC@机场 deepseek-v4.1-flash  chat      0.11   ← 直连 403 才走它
-  4. QW  deepseek-v4.1-flash      messages  0.00   ← ¥300 预付额度，`CHANNEL_RANK` rank 2 钉在所有付费跳之后
+  2. QW  deepseek-v4.1-flash      messages  0.00   ← ¥300 预付额度，`CHANNEL_RANK` rank 2 钉在所有付费跳之后
 ```
 
-- 第 4 跳（QW）排在**所有付费跳之后**：`CHANNEL_RANK` 显式指定（rank 2），机场孪生跳排在第 3 位。因为 OC 的额度
-  每月重置（不用就浪费），而 ¥300 是一年期，所以顺序是「先把 OC 用完，再动 300」。
+- QW 跳排在**所有付费跳之后**：`CHANNEL_RANK` 显式指定（rank 2）。OC 渠道 2026-11-18 已整渠道关闭，当前该链只剩 `WB → QW`；¥300 是一年期，排在 WB 额度之后。
 - 链里**允许混协议**：路由按每跳自己的 `protocol` 派发，chat 跳直转、messages 跳过桥。
   这是 2026-10-28 新加的能力，之前一条链只能是同一种协议。
-- 代价：第 4 跳早先是**非流式桥接**（2026-10-28 口径），2026-11-09 起桥按流式双路径转发（见 §7.1）；但它仍按价格排在链尾，只在兜底时发生。
+- 代价：QW 跳早先是**非流式桥接**（2026-10-28 口径），2026-11-09 起桥按流式双路径转发（见 §7.1）；但它仍按价格排在链尾，只在兜底时发生。
 
 ### 4.6.2 两条 Qwen 型号的 QW 跳到链首（2026-11-19）
 
@@ -218,12 +215,12 @@ DeepSeek-4.1-Flash
 
 ```bash
 Qwen-3.8-Max    QW:qwen3.8-max      (messages, 0.00) -> QD:Qwen3.8-Max   (chat, 0.43)
-Qwen-3.8-Flash  QW:qwen3.8-flash    (messages, 0.00) -> QD:Qwen3.8-Flash (chat, 0.09)
+Qwen-3.8-Flash  QW:qwen3.8-flash    (messages, 0.00)                      # 仅 QW 一跳（QD 已撤）
 ```
 
 - 与 §4.6.1 里 DeepSeek 的「QW 垫尾」不同：**QD 侧 Qwen 已不可用**（窗口外 403 `10605 isQueued`、
   排队 90 s 起，窗口内也常 429），等它超时期间 zgate 先给客户端交了 200 的空正文，
-  QW 兜底轮不到。所以这两条型号由 `QW_FIRST_MODELS` 抢排链首，QD 退成次跳。
+  QW 兜底轮不到。所以这两条型号由 `QW_FIRST_MODELS` 抢排链首：Qwen-3.8-Max 仍旧 QW→QD；Qwen-3.8-Flash 现在只剩 QW 一跳（QD 跳已撤）。
 - QW 跳必须是 `qwen:` 显式前缀（白名单裸名 `qwen3.8-flash` 会被 classify 猜成 OC 的同名免费跳）；
   两条都写进 `MERGE_ACROSS_PROTOCOL` 与 `MERGE_FREE_GB`，否则免费跳会被拆成独立的 `-Free` 条目。
 - 实测（经 zgate，2026-11-19 20:30）：Max 3.4 s、Flash 2.6 s，均返回正常正文。
@@ -322,14 +319,13 @@ on a paid basis, please add funds or disable the \"use free tier only\" mode ...
   不受影响），冷却 30 分钟后才重试。
 - 也就是说：额度烧光后这条跳会安静地失效，主力照常走 WB/OC，不会每轮都撞一次。
 
-### 7.2 思考关不掉
+### 7.2 思考档位（2026-12-26 更新）
 
-协议桥只转发 `model/max_tokens/messages/system/tools/temperature/top_p/stop_sequences`，
-**不转发任何思考字段**。所有这些模型因此始终按上游默认思考（探测响应里 100% 带
-`thinking` 块，正文可能为空、`finish_reason=length`）。
-
-后果：小 `max_tokens` 时正文可能被思考吃光；`optionSpecs.reasoningLevel.map = "{}"`
-（`model_alias.py` 对非 chat 协议自动写入）在这里是**必需的**，不是可选项。
+协议桥已把 `reasoning_effort` 翻成 QW 的 `thinking` 对象 / `budget_tokens`
+（`gateways/zgate/internal/bridge/bridge.go:864-889`）。现网 `providerModelRules` 里
+Qwen-3.8-Flash / Qwen-3.8-Max 均有 `reasoningLevel.values = disabled,low,medium,xhigh`
+与 `reasoningLevel.map`；`optionSpecs.reasoningLevel.map = "{}"` 不再是必需项。
+旧口径（桥不转发思考字段 → 始终按上游默认思考）作废。
 
 ### 7.3 额度耗尽 = 那条请求直接失败
 

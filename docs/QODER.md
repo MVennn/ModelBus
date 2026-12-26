@@ -51,15 +51,14 @@ API Key 与面板密码已持久化到 `accounts/settings.json`，所以 `.bat` 
 额外参数即可用同一把 Key 重启。`providers/qoder/.env.local` 只给同步/探测脚本读，
 也在 `.gitignore` 里。
 
-Qoder 现在由 `gateways/zgate` 以 `always` 策略托管（见 [MAINTENANCE.md](MAINTENANCE.md) §8.5）：它是常驻进程，
-不随 ZCode 起停。这样 09:00 / 21:00 的签到在 ZCode 没开时也会跑；如果以后
-要改成按需回收，把 `zgate.json` 的 `children.qoder.policy` 改成 `ondemand` 即可（会漏签到窗口）。
+Qoder 现在由 `gateways/zgate` 以 **`ondemand` + 窗口** 托管（见 [MAINTENANCE.md](MAINTENANCE.md) §8.5）：
+窗口 `08:58-09:15` / `20:58-21:15` / `21:58-22:15` 覆盖 09:00 / 21:00 / 22:00 的签到，zgate 由计划任务 `ModelBus-zgate-watchdog` 拉起。
 
 ---
 
 ## 3. 账号与签到
 
-- 当前已入库一个 **CN 账号**（`qoder.com.cn`，`personal_professional_trial`），
+- 当前已入库 **两个账号**（CN + INTL，均已启用，2026-12-26 实测）；CN 账号 `qoder.com.cn`（`personal_professional_trial`），
   通过看板「添加账号 (OAuth)」的设备授权流程加入。
 - 新增账号：看板 → 账号 → `+ 添加账号 (OAuth)`；国内版/国际版各自一张卡片。
   接口是 `POST /accounts/login/start`（`realm=cn|intl`）→ 浏览器授权 →
@@ -84,7 +83,7 @@ Qoder 现在由 `gateways/zgate` 以 `always` 策略托管（见 [MAINTENANCE.md
 |---|---|---|
 | `0` | `opencode-go-chat-free` | 免费 |
 | `0 < x ≤ 0.2` | `opencode-go-chat-fast` | 省钱 |
-| `> 0.2` | `opencode-go-chat-slow` | 省钱 |
+| `> 0.2` | `opencode-go-chat-fast` | 省钱（`opencode-go-chat-slow` 已于 2026-10-29 删除） |
 
 `--separate` 才写独立的 `qoder` provider（旧模式，bare model id）。
 
@@ -93,7 +92,7 @@ Qoder 现在由 `gateways/zgate` 以 `always` 策略托管（见 [MAINTENANCE.md
 > 当时 hub 的 `/v1/models` 有 CN 15 条、INTL 19 条全部 `enabled=false`（上游 403 code 112，
 > 需购买套餐）—— 范围内的是 `Qwen3.8-Max`（`is_free=true`）与 `DeepSeek-V4-Pro` / `DeepSeek-Flash`；
 > `GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`Qwen3.8-Flash` 等不再经 Qoder 收录（别名表里它们的 QD 跳已撤）。
-> DeepSeek 两款在白名单里，但要等探活通过才会出现在 `model-alias-map.json`（账号 disabled 期间不会出现）。
+> DeepSeek 两款已被 QD 收录（`DeepSeek-4-Pro` → `QD:DeepSeek-V4-Pro:chat`、`DeepSeek-4-Flash` → `QD:DeepSeek-Flash:chat`，各 1 跳；2026-12-26 实测）。
 
 > **时效（2026-11-07 00:00 复核）**：下表是 2026-10-23 的快照。当前 `/v1/models` 已
 > 返回 12 条，分组也早从四组并成三组（主力 / 免费 / 省钱）。现役状态一律以
@@ -138,11 +137,9 @@ Qoder 现在由 `gateways/zgate` 以 `always` 策略托管（见 [MAINTENANCE.md
 > 统一三组的日常维护是 `tools/model_probe.py` → `tools/model_alias.py --probe-file … --apply`
 > （见 [MODEL-ALIAS.md](MODEL-ALIAS.md) §6）。下面的 Qoder 专用命令只用于采集/兼容。
 
-**每天 12:00 的定时任务已包含 Qoder**（`automation-3e2f8a53-b408-4bf8-90ff-4a331a721f5c`）：
-先跑 `providers/qoder/qoder_probe.py --timeout 90 --sleep 3` 拉实时目录并逐个探测，再用
-`providers/qoder/qoder_sync.py --probe-file providers/qoder/qoder_probe.json --apply` 并入 chat 组，
-最后由 `tools/model_alias.py --slot auto --apply` 归一化成 `Q/积分/型号` 并分到三组。
-探测默认经 7871；路由不可用时定时任务会改用 `--direct` 直连 8790 重探。
+**每天 12:00 的 `ModelBus 模型同步` 定时任务已包含 Qoder**（`sync-models.vbs` → `sync-models.ps1`）：
+直接 `providers/qoder/qoder_sync.py --apply` 读 live catalog 并入三组（`sync-models.ps1:265`）。
+旧 automation id 与 `qoder_probe.py --probe-file` 四段流程已废弃（2026-12-26 实测 `grep qoder_probe sync-models.ps1` 0 条）。
 完整四段顺序见 [MAINTENANCE.md](MAINTENANCE.md) §6。
 
 ```bash
@@ -190,13 +187,13 @@ git -C gateways/upstream/qoder pull --ff-only
 
 - Qoder 没有面向第三方客户端的通用 OpenAI 兼容 API；本仓用的是 qoder2api-hub
   对官方客户端 OAuth 设备流的复用。账号风控/条款风险自担，只接自己的账号。
-- 国内版与国际版是两套账号、两套目录，凭证不通用；当前只接了 CN。
+- 国内版与国际版是两套账号、两套目录，凭证不通用；当前已接 CN + INTL 两个账号。
 - Qoder 的模型目录是**动态**的，还会出现 `Auto` / `Fast` 这类别名；不要把
   「目录里出现」当成「可以收录」，一律先过 `qoder_probe.py`。
 - Qoder 与 WorkBuddy 是两套账号池，不要用同一个 Qoder 账号再起第二个网关；
   也不要把 Qoder 的 token 塞进 WorkBuddy2API。
 - 合并模式下 Qoder 模型在三组里，必须保证 7871 路由在跑；Qoder hub
-  常驻、router 随 ZCode 起停（见 [MAINTENANCE.md](MAINTENANCE.md) §8.1）。
+  按需（三窗）启动，zgate 由计划任务 `ModelBus-zgate-watchdog` 拉起（见 [MAINTENANCE.md](MAINTENANCE.md) §8.1）。
 - 本仓不把 `gateways/upstream/qoder/`、`providers/qoder/.env.local`、`providers/qoder/qoder_probe.json`、
   `accounts/` 下的任何文件入库。
 

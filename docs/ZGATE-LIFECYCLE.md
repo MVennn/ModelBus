@@ -92,7 +92,7 @@ Task Scheduler 服务（`svchost.exe`）→ `wscript.exe` → 脚本 → `zgate.
 
 ## 3. 为什么 `POST /admin/reload` 不能换版
 
-`gateways/zgate/internal/supervisor/supervisor.go:473` 的 `ApplyConfig` 只更新**已有** child 的
+`gateways/zgate/internal/supervisor/supervisor.go:510` 的 `ApplyConfig` 只更新**已有** child 的
 policy、`idleSeconds` 与窗口：
 
 ```go
@@ -112,7 +112,7 @@ func (s *Supervisor) ApplyConfig(cfg map[string]config.Child) (applied, unknownK
 
 ## 4. 换版流程（`deploy-zgate.ps1`）
 
-`tools/zgate-lifecycle/restart-zgate.cmd` 是 CMD 入口，转交 `deploy-zgate.ps1`。九步全在计划任务父链下完成：
+`tools/zgate-lifecycle/restart-zgate.cmd` 是 CMD 入口，转交 `deploy-zgate.ps1`。只有第 6 步由计划任务拉起（`schtasks /run`），其余步骤在调用者会话里完成：
 
 1. **编候选**：`python gateways/zgate/build.py --candidate` → `zgate.candidate.exe`，**不覆盖**运行中的 `zgate.exe`。
 2. **停 watchdog**：暂停 `\ModelBus-zgate-watchdog`，避免停机窗口里被重新拉起。
@@ -268,13 +268,13 @@ python gateways/zgate/build.py --check
 | 竞速观测 | 只留最近一次且永不过期 → 失败短保鲜 / 成功长保鲜，过期当「没测过」重新给机会 | `internal/router/router.go` 的 `raceFailTTL` / `raceOKTTL` 两个常量 |
 | 观测面 | 五段（early / chain / guard / race / upstream）→ 增 `hops`（逐跳 try / ok / busy / e5xx / silent / no_first_block） | `curl /health`，段义见 [ROUTING-POLICY.md](ROUTING-POLICY.md) §7 |
 | 思考守卫作用域 | `auto`（不看表）→ `models`（白名单）→ `channels`（渠道能力位 + 白名单交集） | [ROUTING-POLICY.md](ROUTING-POLICY.md) §7.1 |
-| 渠道集合 | 5 → 6 → 7（本地子进程仍是 2 个） | `zgate.json` 的 `upstreams` / `children`，由 `tools/check-project.py` 与源码比对 |
+| 渠道集合 | 当前 4 个 upstream（OC、WB、QD、QW）+ 2 个 children（workbuddy、qoder）；历史上曾从 5 扩到 7，GM/HJ 移除后回到 4（见 §1.1） | `zgate.json` 的 `upstreams` / `children`，由 `tools/check-project.py` 与源码比对 |
 
 **举例（历史值，禁止照抄）**：2026-11-10 白天一度把 GM 的窗口压到十几秒、并发开到 3、对冲提前到百毫秒级，
 当晚因「本地判死 125 次、上游真说忙只有 7 次」全部回退。这组数字只能说明「口径会被推翻」，不能当现值。
 
 **硬规则**：改参数先看 `/health` 的生效值，再决定改哪个键；改完 reload 后**再看一次**，
-确认 `chain.budget_s` / `guard.mode` / `race.hops` / `upstream` 与文件一致 —— 这一步能同时排掉
+确认 `chain.budget_s`（文件 `chainBudgetSec<=0` 时 health 显示 0＝不限，按语义判，别按数值比）/ `guard.mode` / `race.hops` / `upstream` 与文件一致 —— 这一步能同时排掉
 「改错键」「配置没被读」「热加载路径没走到」三种情况。
 
 ### 9.4 回滚路径：四层，按影响面从小到大
@@ -300,11 +300,11 @@ python gateways/zgate/build.py --check
 |---|---|---|
 | 产物形态 | `python gateways/zgate/build.py --check` | PE 子系统是 GUI（无窗），不是控制台 |
 | 版本 | `go version -m gateways\zgate\zgate.exe` | 跑的是预期提交（见 9.1） |
-| 配置生效 | `curl -s http://127.0.0.1:7871/health` | `ok:true`；`chain.budget_s` 与文件一致；`guard.mode` 是预期档位 |
+| 配置生效 | `curl -s http://127.0.0.1:7871/health` | `ok:true`；`chain.budget_s` 语义一致（`chainBudgetSec<=0` → 0 不限）；`guard.mode` 是预期档位 |
 | 观测接上 | 同上，看 `hops` 段 | 真实请求后该跳 `try` 有增量；`silent` / `no_first_block` / `busy` 能看到失败形态 |
 | 目录对外 | `curl -s "http://127.0.0.1:7871/v1/models?scope=canonical"` | `total` 与 `catalog_total` 是两回事，别混读 |
 | 自启状态 | `schtasks /query /tn \ModelBus-zgate-watchdog /v` | 单任务 Ready，上次运行时间对得上 |
-| 父链 | `Get-CimInstance Win32_Process -Filter "Name='zgate.exe'"` | 父进程在 Task Scheduler 侧，不是某个终端 |
+| 父链 | `Get-CimInstance Win32_Process -Filter "Name='zgate.exe'"` | 只证明当时的父进程（实测常见父进程已退出，不能当自启证据）；自启看 `schtasks /query /tn ModelBus-zgate-watchdog` |
 | 日志 | `type "%LOCALAPPDATA%\ZCodeGateway\zgate.log"` | 有换版/加载行；没有反复的 `port already up` 或绑定冲突 |
 | 实请求 | 发一条真实流式请求，看日志 `(i/n)` 与首块 | 路由到预期跳，不是每次都落在兜底跳 |
 

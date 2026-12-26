@@ -59,7 +59,7 @@
 
 1. **投影器不写回真源**。`dsh_sync.py` 现在只向下游写，看到 `provider_config` 缺字段就自己兜一个默认值，这是上一轮 8 条漏填的直接来源；改成「真源没有就报出来」。
 2. **能力字段必须带出处**。每条模型记 `source`（`site:<modelMatch>@<baseUrl>` / `manual` / `current` / `none`）与 `confidence`，`none` 的条目在报告里单列，不许拿 1M 顶上去。
-3. **一次写入一个落点**。三个 `*_sync.py` 的写入段（`workbuddy` 364-371 / `qoder` 191-199 / `qwen` 345-352）收敛到 `providers/_sink/` 单点，谁要写兼容投影 `provider_config` 都走它；DSH 侧只由 `dsh_sync.py` 写 `cordis.patch.yml`。
+3. **一次写入一个落点**。三个 `*_sync.py` 的写入段（`workbuddy` 364-371 / `qoder` 191-199 / `qwen` 345-352）收敛到 `providers/_sink/` 单点，谁要写兼容投影 `provider_config` 都走它；DSH 侧只由 `dsh_sync.py` 写 `cordis.patch.yml`。**（未落地：`providers/_sink/` 现在不存在，三个 `*_sync.py` 仍各自写 `provider_config.json`）**
 
 ### 3.1 能力字段为什么现在是错的
 
@@ -73,7 +73,7 @@
 
 修法见 §4 批 1：`tools/model_caps.py` 从 alias map 反查 site 规则，把每条模型的能力字段连同出处生成 `catalog/model_caps.json`，`--check` 与现网逐字段比对。
 
-**已落地（2026-11-11）**：光有「规则里写了什么」还不够 —— 规则只能证明「没写」，证明不了「真实上限」。新增 `tools/caps_upstream.py` 直连上游模型接口取真值（WB 面板 / OC），`model_caps.py --upstream` 用真值压过规则解析结果，`--apply-source upstream:` 保证**规则推断值不落盘**。20 条里 16 条已是接口实测值，剩 Gemini×2 / Qwen-3.8-Max / HY3-X 四条标 `source=none` 不伪装。细节见 [CAPABILITY-AUDIT.md](CAPABILITY-AUDIT.md) §9。
+**已落地（2026-11-11）**：光有「规则里写了什么」还不够 —— 规则只能证明「没写」，证明不了「真实上限」。新增 `tools/caps_upstream.py` 直连上游模型接口取真值（WB 面板 / OC），`model_caps.py --upstream` 用真值压过规则解析结果，`--apply-source upstream:` 保证**规则推断值不落盘**。2026-12-26 实测：`providerModelRules` 11 条、`model_caps` 17 条、source=none 0 条。细节见 [CAPABILITY-AUDIT.md](CAPABILITY-AUDIT.md) §9。
 
 ---
 
@@ -81,7 +81,7 @@
 
 | 批次 | 内容 | 验收 | 状态 |
 |---|---|---|---|
-| **批 1 能力真值** | `tools/model_caps.py`（解析 + `--check` / `--apply --target`）、`catalog/model_caps.json`（真源）、`tests/test_model_caps.py`；备份后把 11 条补进 `provider_config.json` | `--check` 覆盖 20 条、`unittest` exit 0、`provider_config` 与 `cordis.patch.yml` 逐字段一致 | 已落地 2026-11-11（见 §3.1） |
+| **批 1 能力真值** | `tools/model_caps.py`（解析 + `--check` / `--apply --target`）、`catalog/model_caps.json`（真源）、`tests/test_model_caps.py`；备份后把 11 条补进 `provider_config.json` | `--check` 覆盖 17 条、`unittest` exit 0、`provider_config` 与 `cordis.patch.yml` 逐字段一致 | 已落地 2026-11-11（见 §3.1） |
 | **批 2 命名去 ZCode + DSH 适配** | 6 个脚本改名（`workbuddy_zcode_sync.py`→`workbuddy_sync.py`、`workbuddy_probe_zcode.py`→`workbuddy_probe.py`、`zcode_effective_body.js`→`effective_body.js`、`qoder_zcode_sync.py`→`qoder_sync.py`、`qoder_probe_zcode.py`→`qoder_probe.py`、`qwen_zcode_sync.py`→`qwen_sync.py`）+ 路径引用与自造 env 别名同批改；门面主语改「DSH 主宿主 + 各类 agent」；新增 `tools/agent_profiles.py` | `check-docs` / `check-project` / `unittest` 全绿；第一方代码旧脚本名零残留；`sync-models.ps1` 夹具跑通并比对产物 diff | **本轮落地（2026-11-11）** |
 | **批 3 DSH 控制面** | 规划位置 `~/.dsh/plugins/src/<插件名>/`：`llm/stream` 改写 provider/model 做路由，`ctx.webServer.register` 开 `/api/modelbus/*`（catalog / route / observe / budget）。**2026-12-08 核实：未落地**——`~/.dsh/plugins/src/` 只有 `dsh-error-lessons`，全仓无 `/api/modelbus/*` 实现，原写死的 `modelbus-control/` 路径已删 | 插件在本机 profile 加载成功；`/health`、`/v1/models` 契约不变 | 待排（控制面未实现，路径不可引用） |
 | **批 4 多 agent** | 已是当前架构的扩展维度：`tools/agent_profiles.py` 给每类 agent 提供只读投影；per-agent 预算与冷却按 `X-Agent-Id`（或 preset id）分桶，`chainBudgetSec` / 冷却表按桶存 | 两个 agent 并发不断言互相污染；单 agent 行为与现在一致 | 接口本轮落地；分桶按 §6 演进 |
@@ -123,7 +123,7 @@
 | `docs/TROUBLESHOOTING.md:356,388` vs `:329` | 组数不一致 | 已修：三处均为三组 |
 | `docs/MAINTENANCE.md:12` | 时点倒挂 | 已修：`:10-12` 已标「历史口径，10-28 已并为三组」 |
 | `docs/PITFALLS.md:73-76` | 空 map 清单过期 | 已修：`:73-76` 改为「历史手法，现网 0 实例」 |
-| `tools/model_alias.py:366` | 注释称「dsh_sync 兜底 1000000/128000」 | 已修：现注释为「不写键，落宿主自己默认值，不会兜 1000000 / 128000」 |
+| `tools/model_alias.py:437` | 注释称「dsh_sync 兜底 1000000/128000」 | 已修：现注释为「不写键，落宿主自己默认值，不会兜 1000000 / 128000」 |
 | `docs/ARCHITECTURE.md:52-56,316` | 把已退役的 `zcode_gateway_watch.ps1` 当现状与回退命令 | 已修：`:46` / `:52` / `:316` 均标「已退役 / 不再作为回退」 |
 | `docs/MODEL-QUICK-REF.md:102` / `docs/UPSTREAM.md:351` | 死路径与悬空修订引用 | 已核：`:102` 的 `go_model_sync.py` 路径在位，`:351` 的 PITFALLS §2 在位；`docs/MODEL-QUICK-REF.md` 头部自带「历史快照」声明，按 `AGENTS.md:100` 冻结 |
 
@@ -142,4 +142,4 @@ python -B tools/dsh_sync.py --check
 python -B tools/model_caps.py --check
 ```
 
-前四条必须 exit 0；最后一条在批 1 落地后必须 exit 0，非 0 即代表 `catalog` 与现网配置漂移，按输出逐字段修，不许改门禁。
+前四条必须 exit 0；最后一条在批 1 落地后必须 exit 0，非 0 即代表 `catalog` 与现网配置漂移，按输出逐字段修，不许改门禁。**2026-12-26 实跑**：`python -B tools/model_caps.py --check` exit 1，`差异 13 条`（尚未清）；`model_alias.py --check` / `dsh_sync.py --check` exit 0。

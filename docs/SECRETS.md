@@ -32,7 +32,7 @@
 | **OpenCode-Go API key**（`oc_sk_…`） | ZCode 的 `provider_config.json` 里的 `apiKey` 字段；也可从 OpenCode 控制台重新签发 | 5 个探测脚本从环境变量 **`OPENCODE_GO_KEY`** 读；**未设置时明确报错退出**，不会带着空 key 去请求 | **不入库**。轮换后重新 `export` |
 | **WorkBuddy 网关 key** | 本机 `wb2api` 网关自己的 `api_key`（网关面板 / 配置里） | 2 个 WorkBuddy 脚本从环境变量 **`WB_GATEWAY_KEY`** 读 | **不入库**。网关换账号池时一并轮换 |
 | **统一路由的上游 key** | 不新增凭据文件：OpenCode key 从 `provider_config.json` / `OPENCODE_GO_KEY` 读，WorkBuddy key 从 `gateways/upstream/workbuddy/config.json` / `WB_GATEWAY_KEY` 读 | `gateways/zgate` 启动时读取；只监听 `127.0.0.1`；`/health` 只返回 key 是否存在，不返回值 | **不入库**。轮换上游 key 后重启路由 |
-| **网关账号池凭据**（`auths/`，4 个号） | 本机 `gateways/upstream/workbuddy/auths/`（上游 clone 的运行目录）；`config.json` 里还有网关自己的 `api_key` | 整个 `gateways/upstream/workbuddy/` 被 `.gitignore` 排除；仓库里只出现 `WB_GATEWAY_KEY` 这个变量名 | **不入库**。换账号池时整目录一起换 |
+| **网关账号池凭据**（`auths/`，8 个号） | 本机 `gateways/upstream/workbuddy/auths/`（上游 clone 的运行目录）；`config.json` 里还有网关自己的 `api_key` | 整个 `gateways/upstream/workbuddy/` 被 `.gitignore` 排除；仓库里只出现 `WB_GATEWAY_KEY` 这个变量名 | **不入库**。换账号池时整目录一起换 |
 | **Qoder API key**（`qd-…`） | qoder2api-hub 的 `gateways/upstream/qoder/accounts/settings.json`；本地脚本与 7871 路由从 `providers/qoder/.env.local` 的 `QD_API_KEY` 读 | `providers/qoder/qoder_sync.py` / `qoder_probe.py` 只从环境变量或本地 `.env.local` 读；合并模式**不**把 key 写进 provider_config（separate 模式才写） | **不入库**。轮换后同步改 `settings.json` 与 `.env.local` |
 | **Qoder 面板密码** | `gateways/upstream/qoder/accounts/settings.json` 的 PBKDF2 摘要；初始值来自 `providers/qoder/.env.local` 的 `QD_PANEL_PASSWORD` | 本仓不出现值；`.env.local` 与整个 clone 都 gitignore | **不入库**。看板「设置」可改 |
 | **Qoder 账号凭据**（OAuth device token / refresh token） | `gateways/upstream/qoder/accounts/<uid>.json` | 整个 `gateways/upstream/qoder/` 被 `.gitignore` 排除 | **不入库**。换账号时整目录操作 |
@@ -109,10 +109,10 @@ export WB_GATEWAY_KEY='<网关 api_key>'
 | 环境变量 | 谁在读 | 默认值 | 缺失时 |
 |---|---|---|---|
 | **`OPENCODE_GO_KEY`** | `providers/opencode-go/probe/` 下 5 个脚本 + `gateways/zgate`（缺省回退到 `provider_config.json`） | 无 | 明确报错退出（不静默）；路由对应上游 502 |
-| **`WB_GATEWAY_KEY`** | `providers/workbuddy/` 下 2 个现役脚本 + 1 个归档脚本 + `gateways/zgate`（缺省回退到网关 `config.json`） | 无（空串） | 不本地报错，表现为网关 **401**；路由对应上游 502 |
-| **`WB_GATEWAY_BASE`** | 同上 + `gateways/zgate` | `http://127.0.0.1:7863` | 用默认值 |
-| **`ZGATE_LISTEN`** / **`UNIFIED_ROUTER_PORT`**（旧） | `gateways/zgate` | `127.0.0.1:7871` | 用默认值；改了要同步改四组的 `baseUrl` |
-| **`ZCODE_PERSONAL_PROVIDER_CONFIG_FILE`** | `providers/workbuddy/workbuddy_sync.py` | `~/.zcode/v2/provider_config.json` | 用默认值 |
+| **`WB_GATEWAY_KEY`** | `providers/workbuddy/` 下 3 个现役脚本 + 1 个归档脚本 + `gateways/zgate`（缺省回退到网关 `config.json`） | 无（空串） | 不本地报错，表现为网关 **401**；路由对应上游 502 |
+| **`WB_GATEWAY_BASE`** | 同上 | `http://127.0.0.1:7863` | 用默认值 |
+| **`ZGATE_LISTEN`** | `gateways/zgate` | `127.0.0.1:7871` | 用默认值；改了要同步改三组的 `baseUrl` |
+| **`ZCODE_PERSONAL_PROVIDER_CONFIG_FILE`** | 12 个文件（`gateways/zgate` 配置 + 5 个 providers 脚本 + 6 个 tools 脚本；grep `ZCODE_PERSONAL_PROVIDER_CONFIG_FILE`） | `~/.zcode/v2/provider_config.json` | 用默认值 |
 | `WB_PRICING_FILE` | `workbuddy/` 下 2 个脚本 | `providers/workbuddy/cache/wb_pricing.json` | 用默认值 |
 | `WB_ZCODE_PROBE_FILE` | 同上 | `providers/workbuddy/cache/wb_zcode_probe.json` | 用默认值 |
 | `GO_SYNC_REPORT_DIR` | `providers/opencode-go/ops/go_model_sync.py` | 本仓 `evidence/` | 用默认值 |
@@ -122,7 +122,7 @@ export WB_GATEWAY_KEY='<网关 api_key>'
 | **`QD_GATEWAY_BASE`** | 同上 | `http://127.0.0.1:8790/v1` | 用默认值 |
 | `QD_PANEL_PASSWORD` | 首次启动 qoder2api-hub 时用；之后以 `accounts/settings.json` 的摘要为准 | 无 | 用已持久化的面板密码 |
 | **`QWEN_API_KEY`** | `providers/qwen/qwen_sync.py`、`gateways/zgate`（缺省回退 `providers/qwen/.env.local`） | 无 | 脚本明确报错退出；路由的千问渠道 502 |
-| **`QWEN_BASE`** | `providers/qwen/qwen_sync.py` | `https://maas.qianwenaiapi.com/apps/anthropic/v1` | 用默认值（**必须带 `/v1`**：桥会直接拼 `/messages`） |
+| **`QWEN_BASE`** | `providers/qwen/qwen_pool_probe.py`（`qwen_sync.py:58` 的 `DEFAULT_BASE` 未被引用） | `https://maas.qianwenaiapi.com/apps/anthropic`（代码默认，无 `/v1`） | 用默认值；`.env.local` 现在设的是带 `/v1` 的地址（**必须带 `/v1`**：桥会直接拼 `/messages`） |
 
 ### 3.6 Qoder（qoder2api-hub）
 

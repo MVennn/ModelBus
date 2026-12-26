@@ -61,7 +61,7 @@
 **归一化**成下表字段，写进 `cache/wb_pricing.json`（写前自动备份旧文件）。
 
 ```bash
-cd workbuddy
+cd providers/workbuddy
 python workbuddy_fetch_pricing.py            # 写入
 python workbuddy_fetch_pricing.py --dry-run  # 只看差异，不落盘
 ```
@@ -123,9 +123,9 @@ curl -s http://127.0.0.1:7863/panel/api/models \
 | 场景 | 频率 | 命令 |
 |---|---|---|
 | OpenCode-Go 新模型收录 | **每天一次** | `python providers/opencode-go/ops/go_model_sync.py --apply` |
-| 已配置模型体检 | 跟上面同一次 | 同上（默认会体检；`--no-existing` 可跳过）。地区受限型号直连 403 会先经机场复测，机场也不通才移除（[PITFALLS.md](PITFALLS.md) §35） |
+| 已配置模型体检 | 跟上面同一次 | 同上（默认会体检；`--no-existing` 可跳过）。去留只看上游官方清单，**不再发探测请求**（403 由 zgate 的机场孪生跳处理；见 [PITFALLS.md](PITFALLS.md) §35） |
 | 外部榜单 → 主力候选 | **每天一次**（随 08:00 / 22:00 与工作日时段） | `python tools/arena_leaderboard.py --refresh --write` |
-| 候选变化 → 重写分组 | 随上一步；候选没变脚本会跳过 | `python tools/model_alias.py --slot auto --probe-file ~/.zcode/v2/model_probe.json --apply` |
+| 候选变化 → 重写分组 | 随上一步；候选没变脚本会跳过 | `python tools/model_alias.py --slot auto --probe-file ~/.zcode/v2/model_probe.json --apply --arena`（需要分数再加 `--scores`） |
 | WorkBuddy 可用性复探 | **换套餐 / 换账号池后**才需要全量重探 | `python providers/workbuddy/workbuddy_probe.py --sleep 20` |
 | 某个模型单独复探 | 按需 | `python providers/workbuddy/workbuddy_probe.py --only <前缀> --sleep 20 --force` |
 
@@ -166,7 +166,7 @@ WorkBuddy 侧**只能用** `workbuddy_probe.py`（它先调 `effective_body.js`
 | `providers/workbuddy/logs/wb_zcode_probe.log` | 探测日志 | 本机保留，**不随仓库分发** | 一次性日志 |
 | `providers/opencode-go/probe/results/20261019/*.json` | 三份探测原始结果（34 模型 / 28 组基准 / 决赛采样） | 本机保留，**不随仓库分发** | 体积大、可重跑再生。三个探测脚本把结果写到**当前工作目录**，跑完要手动挪进 `results/<日期>/` |
 | `evidence/wb_panel_models.json` | 网关模型目录快照 | **随仓库分发** | 目录结构证据，无凭据 |
-| `evidence/go-model-sync-<YYYYMMDD>-<HHMMSS>.md` | 每次自动收录的报告（**平铺**在 `evidence/` 根，不是子目录） | **随仓库分发**（当前留存 25 份，见 :177 原则） | 收录决策的证据 |
+| `evidence/go-model-sync-<YYYYMMDD>-<HHMMSS>.md` | 每次自动收录的报告（**平铺**在 `evidence/` 根，不是子目录） | **随仓库分发**（份数以 `evidence/` 目录与 `docs/reports/README.md` 现读为准） | 收录决策的证据 |
 
 **原则**：
 
@@ -174,7 +174,7 @@ WorkBuddy 侧**只能用** `workbuddy_probe.py`（它先调 `effective_body.js`
   凭据与活数据缓存在哪、怎么取，见 [SECRETS.md](SECRETS.md)。
 - **结论随仓库走** —— 结论写进 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md)，
   原始快照放 `evidence/`。
-- **一次性报告按实际留存份数保留** —— 2026-11-06 起按「精简」口径不再逐次翻印，当前 `evidence/go-model-sync-*.md` 实测留存 25 份（2026-11-29 ~ 2026-12-23，同日重跑覆盖当天），索引 `docs/reports/README.md` 登记 33 份现役报告；历史变化以 `CHANGELOG.md` / `PROGRESS.md` 为准。
+- **一次性报告按实际留存份数保留** —— 2026-11-06 起按「精简」口径不再逐次翻印；份数以 `evidence/go-model-sync-*.md` 与 `docs/reports/README.md` 的表尾现读为准（2026-12-26 实测 30 份 / 38 份，同日重跑覆盖当天）；历史变化以 `CHANGELOG.md` / `PROGRESS.md` 为准。
 - 快照文件名带日期（`results/<YYYYMMDD>/`），**不要覆盖**。
 
 ---
@@ -245,8 +245,8 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 
 | 周期 | 动作 |
 |---|---|
-| **每天 12:00（计划任务 `\ModelBus 模型同步`，入口 `sync-models.vbs → sync-models.ps1`）** | 五段流水线以 `sync-models.ps1` 为准：① `go_model_sync.py --apply`（去留只看上游清单，不再发探测请求；地区 403 由 zgate 的机场孪生跳处理）；② WorkBuddy（拉价表 → `workbuddy_sync.py --max-rate 0.3 --apply`）；③ Qoder（`qoder_sync.py --apply`，8790 未监听才拉起代理）；④ 统一命名：`arena_leaderboard.py --refresh --force --write` → `model_score.py --write --quiet` → `model_alias.py --slot auto --apply --arena [--scores]` → `model_probe.py --timeout 45 --sleep 0.5`（过半可用才带 `--probe-file`）→ 二轮 apply → `--check --arena` 复查 → `dsh_sync.py --check/--apply` → `model_stream_check.py --changed --soft`（④ 尾，带 `-Soft` 不阻断流水线；只测新增 / 档位变更 / 待复查，见 [MODEL-STREAM.md](MODEL-STREAM.md)）；⑤ `sync_report.py --write` **只写报告、默认不 push**，随后 `current-models.ps1` 刷新 `%LOCALAPPDATA%/ModelBus/current-models.json` 单一真值视图。需要推送时手动跑 `powershell … -File sync-models.ps1 -Push`（或 `sync_report.py --write --push`）；**不要在 ④ 之后单独跑旧 sync 的 `--apply`** |
-| **每天（可选，全量体检）** | `python tools/model_probe.py` → `python tools/model_alias.py --slot auto --probe-file ~/.zcode/v2/model_probe.json --apply`；定时任务不跑全量 probe，各 sync 自带定向探测。规则见 [MODEL-ALIAS.md](MODEL-ALIAS.md) §6 |
+| **每天 12:00（计划任务 `\ModelBus 模型同步`，入口 `sync-models.vbs → sync-models.ps1`）** | 五段流水线以 `sync-models.ps1` 为准：① `go_model_sync.py --apply`（去留只看上游清单，不再发探测请求；地区 403 由 zgate 的机场孪生跳处理）；② WorkBuddy（拉价表 → `workbuddy_sync.py --max-rate 0.3 --apply`）；③ Qoder（`qoder_sync.py --apply`，8790 未监听才拉起代理）；④ 统一命名：`arena_leaderboard.py --refresh --force --write` → `model_score.py --write --quiet` → `model_alias.py --slot auto --apply --arena [--scores]` → `model_probe.py --timeout 90 --sleep 0.5 --max-tokens 256`（过半可用才带 `--probe-file`）→ 二轮 apply → `--check --arena` 复查 → `dsh_sync.py --check/--apply` → `model_stream_check.py --changed --soft`（④ 尾，带 `-Soft` 不阻断流水线；只测新增 / 档位变更 / 待复查，见 [MODEL-STREAM.md](MODEL-STREAM.md)）；⑤ `sync_report.py --write` **只写报告、默认不 push**，随后 `current-models.ps1` 刷新 `%LOCALAPPDATA%/ModelBus/current-models.json` 单一真值视图。需要推送时手动跑 `powershell … -File sync-models.ps1 -Push`（或 `sync_report.py --write --push`）；**不要在 ④ 之后单独跑旧 sync 的 `--apply`** |
+| **每天（可选，全量体检）** | `python tools/model_probe.py` → `python tools/model_alias.py --slot auto --probe-file ~/.zcode/v2/model_probe.json --apply`；每日定时跑一次全量 probe 并由 sync-models.ps1 二次应用；各 sync 不再逐模型发定向探测。规则见 [MODEL-ALIAS.md](MODEL-ALIAS.md) §6 |
 | **峰谷价切换** | 不额外注册 08:00 / 22:00 峰谷任务：`--slot auto` 在每天 12:00 运行时按当前时刻取价，下一次同步自然纠正（见 [MODEL-ALIAS.md](MODEL-ALIAS.md) §4.1 与「现行自动切换」段） |
 | **每月** | 复核 [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) 里的价格 / 额度（`wb_pricing.json` 已由每日任务自动刷新） |
 | **换套餐 / 换账号池后** | 全量重探 WorkBuddy（`--sleep 20`）+ 重跑同步 |
@@ -280,7 +280,7 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 ## 8. 网关生命周期（zgate）
 
 2026-10-23 起，4 个 upstream（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）由**一个进程**托管：`gateways/zgate`（Go，约 19 MB）。
-它监听 `127.0.0.1:7871`，按 alias map 把统一命名与 legacy 键的请求分流（以 tools/model_alias.py 现读为准；2026-11-27 实测 canonical=9 / legacy=46 / catalog_total=55，数值随隐藏名单变，勿写死当契约）到 4 条上游（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除），
+它监听 `127.0.0.1:7871`，按 alias map 把统一命名与 legacy 键的请求分流（以 tools/model_alias.py 现读为准；2026-12-26 `/v1/models` 现读 canonical=11 / legacy=46 / catalog_total=57；以现读为准（数值随隐藏名单变，勿写死当契约））到 4 条上游（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除），
 并按策略拉起 / 回收 2 个本地子进程（workbuddy 7863 / qoder 8790）：
 
 | 上游 | 端口 | 谁在跑 | 策略 |
@@ -312,14 +312,14 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 | 动作 | 命令（在仓库根执行） |
 |---|---|
 | 看状态（服务是否在跑 / 子进程 / 端口 / 凭据有无） | `gateways/zgate/zgate.exe status` |
-| 前台启动（排错用；正常由登录自启拉起） | `gateways/zgate/zgate.exe serve` |
+| 排错：看状态 / 日志（**不要在前台 serve**） | `gateways/zgate/zgate.exe status`；要拉起用 `schtasks /Run /TN ModelBus-zgate-watchdog`（仅人工终端；代理会话禁照抄，见 AGENTS §6） |
 | 注册登录自启（现行） | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/zgate-lifecycle/install-lifecycle.ps1`（写计划任务；`zgate.exe install` 只管旧的启动文件夹快捷方式，正常不跑） |
-| 移除登录自启 | `gateways/zgate/zgate.exe uninstall` |
+| 移除旧 Startup 快捷方式（**不动现行计划任务**） | `gateways/zgate/zgate.exe uninstall`；停现行保活用 `Disable-ScheduledTask -TaskName ModelBus-zgate-watchdog` |
 | 热加载配置 / 上游 base / 凭据（改完 `zgate.json`） | `gateways/zgate/zgate.exe reload`；监听地址 / 新增子进程 / alias map 路径 / Go 代码用 `tools/zgate-lifecycle/restart-zgate.cmd` |
 | 健康检查 | `curl http://127.0.0.1:7871/health`（4 个渠道段各带 `base` / `key` / `child` / `state` / `last_error`，加 `children`（子进程 `state` / `pid` / `idle_s`）、`alias` / `cooling` / `uptime_s`）；`GET /v1/models` 返回 alias 命名空间聚合视图 |
 | 只重启 WorkBuddy 上游 | `taskkill /IM wb2api.exe /F`，下一次 WB 请求自动拉起 |
-| 只重启 Qoder 上游 | `taskkill /IM python.exe /F` 后用下面的 bat 兜底，或重启 zgate |
-| 重新构建 zgate | `python gateways/zgate/build.py` |
+| 只重启 Qoder 上游 | 用 `Get-CimInstance Win32_Process` 查 CommandLine 含 qoder 的 PID，再 `Stop-Process -Id <pid>`；或 `restart-zgate.cmd`。**不要 `taskkill /IM python.exe /F`**（会误杀同机所有 Python） |
+| 校验 Go 构建（不落盘） | `python gateways/zgate/build.py --check`；改 Go 用下一行 `restart-zgate.cmd`，仅候选用 `--candidate`（**裸 build.py 会覆盖运行中的 zgate.exe**） |
 | 编候选 exe（不覆盖运行中） | `python gateways/zgate/build.py --candidate` → `gateways/zgate/zgate.candidate.exe` |
 | 部署 / 校正本机安全脚本与计划任务动作 | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/zgate-lifecycle/install-lifecycle.ps1`（脚本落到 `%LOCALAPPDATA%\ZCodeGateway`） |
 | **改完 Go 代码后自动换版（CMD 入口）** | `tools/zgate-lifecycle/restart-zgate.cmd`（转交 `deploy-zgate.ps1`；`-SkipBuild` 用已就绪候选） |

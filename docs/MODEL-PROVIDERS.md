@@ -262,8 +262,7 @@ python providers/qoder/qoder_sync.py                   # 只打印 Qoder 计划
 > `cn:hy4std`（0.29，未收录）；旧表 17 个仍可调型号经探活保留。下文 §4.0/§4.2 的五组分档表是
 > 2026-10 的历史口径，当前最终三组以 §2 与 `tools/model_alias.py` 为准。
 
-网关生命周期由 `gateways/zgate` 托管（WB 按需拉起、空闲回收；Qoder 常驻），
-全部退出 → 停），安装与副作用见 [MAINTENANCE.md](MAINTENANCE.md) §8。
+网关生命周期由 `gateways/zgate` 托管（WB 按需拉起、空闲回收；Qoder `ondemand` 三窗；计划任务 `ModelBus-zgate-watchdog` 拉起），安装与副作用见 [MAINTENANCE.md](MAINTENANCE.md) §8。
 
 ### 4.0 统一模式（历史兼容，2026-10-21 起；现役分组见 [MODEL-ALIAS.md](MODEL-ALIAS.md) §4）
 
@@ -510,13 +509,13 @@ OpenAI 兼容路径都是 404。所以它走 zgate 的协议桥，模型 id 加 
 | 协议 | `anthropic-messages`（桥接；Go 正本 `internal/bridge/bridge.go` 流式双路径：`stream=true` 逐 delta 转发，无 `OnChunk` 时退化为整段合成 SSE；2026-10-28 旧 JS 桥才是非流式，见 [QWEN.md](QWEN.md) §7.1） |
 | 免费额度 | 每模型 1M tokens，统一 2026-12-15 到期，**用完即停已开** |
 | 控制台 | 506 条 → 294 条 token 计量 → 209 个可对话 → 118 家族 → **14 个收录** |
-| 积分 | 窗口内 0（`QW_TRIAL_UNTIL`），窗口外缺价自动剔除 |
-| 思考参数 | 桥不转发思考字段 → **始终思考**；`reasoningLevel.map` 必须为 `"{}"` |
+| 积分 | 窗口内 0（`QW_CREDIT_UNTIL` = 2027-10-28），窗口外缺价自动剔除 |
+| 思考参数 | 桥已翻译 `reasoning_effort` → thinking 档位（`bridge.go:864-889`）；现网 Qwen 两条有 disabled/low/medium/xhigh 与 map（见 [QWEN.md](QWEN.md) §7.2） |
 | 发现的反例 | `qwen3-max` / `qwen3-coder-plus` / `qwq-plus` 控制台有额度但 API `Model not exist.` |
 
 **与前三例的关键差异**：目录不可自助拉取（要导控制台）、协议必须桥、
 免费是**限时试用**而不是长期 0 元。因此它的定位是「免费备选 / 批处理」，
-不进主力，也不与同型号的 chat 链合并（`-Msg` 独立成条）。
+不进主力；同型号 chat 链可经 `MERGE_ACROSS_PROTOCOL` 合并（见 [QWEN.md](QWEN.md) §4.6.2）。
 
 ---
 
@@ -599,7 +598,7 @@ high 抬到 max，等于改费用与首字延迟，不能当成排版问题。
 | WB | `/panel/api/models` 的 `supported_efforts` | `workbuddy_sync.py` `build_model_rule()` | `can_disable_thinking=true` 才补 |
 | QD | `/v1/models` 的 `reasoning_efforts` | `qoder_sync.py` `model_rule_config()` | 目录没这字段，不补 |
 | OC | `/models` 的 `capabilities.reasoning.effort` | `go_model_sync.py` `add_model()` | 目录没这字段，不补 |
-| QW | 目录里没有档位字段 | —— | 只能「思考/不思考」，同步日志会列出这些型号 |
+| QW | 目录里没有档位字段 | —— | 桥已翻译 `reasoning_effort`（[QWEN.md](QWEN.md) §7.2）；现网 Qwen 两条有 disabled/low/medium/xhigh 档位 |
 
 OC 有个特例：四字段原生 body 被拒的型号（`needs_no_thinking`）如果是 chat 协议且不在
 `EFFORT_UNSUPPORTED`（muse 系，带 `reasoning_effort` 直接报错），改写成
