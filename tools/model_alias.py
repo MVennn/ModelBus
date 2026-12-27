@@ -240,7 +240,7 @@ LOW_ORDER = [
     "chat:cn:minimax-m3.1-flash",    # MiniMax：1M 上下文
     "chat:mimo-v2.6-flash",          # 小米：每积分最耐用（AA 1087）
     "chat:mimo-v2.6-pro",            # 小米：旗舰（0.19，厂商代表型号）
-    "chat:cn:hy4flash",              # 腾讯：最便宜（0.03；2026-11-16 接替下线的 hy3-x）
+    "chat:cn:hy4.1-flash",           # 腾讯：Hy4.1 flash 限免档（2026-12-24 接替 hy4flash；付费兜底 0.03）
     "messages:claude-haiku-5-5",     # Anthropic：子代理 / 小改动（AA 1026）
     "responses:gpt-6-luna",          # OpenAI：responses 协议（AA 992）
     "chat:cn:space-bunny",           # Space：AA 1074，性价比最高之一
@@ -492,6 +492,8 @@ ABBR = {
     # 不带这个别名会走 abbreviate 兜底拼成 'hy4-Flash'，与 WB 的 HY4-Flash 归不进
     # 一族、各占一条。补齐后按 CHANNEL_RANK（WB 先、OC 后）合并成一条双跳链。
     "hy4-flash": "HY4-Flash",
+    "hy4.1-flash": "HY4.1-Flash",
+    "hy4.1-flash-paid": "HY4.1-Flash",
     "hy3-b": "HY3",
     "hy3-c": "HY3",
     "fast-model": "HY-Fast",

@@ -93,6 +93,8 @@ class DisplayNameSeparationTest(unittest.TestCase):
             "deepseek-v4.1-flash": "DeepSeek-4.1-Flash",
             "deepseek-v4.1-flash-free": "DeepSeek-4.1-Flash",
             "hy4flash-free": "HY4-Flash",
+            "hy4.1-flash": "HY4.1-Flash",
+            "hy4.1-flash-paid": "HY4.1-Flash",
             "glm-5.3-flash-free": "GLM-5.3-Flash",
         }
         for upstream, expect in cases.items():

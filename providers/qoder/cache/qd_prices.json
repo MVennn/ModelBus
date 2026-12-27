@@ -116,13 +116,6 @@
     "off_peak": {},
     "is_free": false
   },
-  "MiniMax-M4": {
-    "price": 0.2,
-    "peak": 0.2,
-    "valley": 0.2,
-    "off_peak": {},
-    "is_free": false
-  },
   "Step-5": {
     "price": 0.18,
     "peak": 0.3,
@@ -134,6 +127,13 @@
     "price": 0.8,
     "peak": 0.8,
     "valley": 0.8,
+    "off_peak": {},
+    "is_free": false
+  },
+  "MiniMax-M4": {
+    "price": 0.2,
+    "peak": 0.2,
+    "valley": 0.2,
     "off_peak": {},
     "is_free": false
   },

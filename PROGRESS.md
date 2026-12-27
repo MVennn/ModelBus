@@ -4296,3 +4296,83 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
   check-secrets.py 均 exit=0。
 
 [[TASK_ALL_DONE]]
+
+## 批次：2026-12-24 Hy4.1 flash 模型可见性补齐
+
+### 结论与改动
+- WorkBuddy 面板已上线 `cn:hy4.1-flash`（x0.00 / 限时免费）与 `cn:hy4.1-flash-paid`（x0.03），但本地清单仍停在上一代 HY4；主线按同步链补齐可见性。
+- `tools/model_alias.py:243` 主力白名单 `chat:cn:hy4flash` → `chat:cn:hy4.1-flash`；`:495-496` ABBR 增 `hy4.1-flash` / `hy4.1-flash-paid` → `HY4.1-Flash`。
+- `tests/test_model_alias_naming.py:96-97` 补两条 Hy4.1 显名断言；宿主 `C:/Users/.../.dsh/profiles/desktop/cordis.patch.yml:419` mnemon taskAgentModel 迁至 `HY4.1-Flash-Free`。
+- 依次实跑 `workbuddy_fetch_pricing.py` → `workbuddy_sync.py --max-rate 0.3 --apply` → `model_alias.py --slot auto --apply --arena` → `current-models.ps1`；档位从上游 `supported_efforts=high` 继承为 `["high"]`。
+
+### 验收
+- 7871 `/v1/models` 200 / 12 模型，含 `HY4.1-Flash` 与 `HY4.1-Flash-Free`；`current-models.json` 13:25:35 刷新 total=12；`dsh_sync.py --check` exit 0（主力1 / 免费2 / 省钱8）。
+- `test_model_alias_naming.py` / `test_model_visibility.py` / `test_retired_filter.py` 全 exit 0；两 Hy4.1 ID 用宿主请求体实测均 HTTP 200。
+- 独立既有漂移：`model_alias.py --check --arena` 仍报 1 处 `MiMo-2.6-Pro`，与 Hy4.1 无关，本轮未处理。
+
+### 踩坑沉淀
+- `error_lessons_add` 2 条：`Lmy14gj45`（新模型可见性三处滞后 + 同步链顺序）、`Lmy14gj4c`（external 层 error_lessons_* 须 `deep_ptc_tools(action=load)` 解锁，`unwrap` 返回 unavailable 不代表缺失）。
+
+[[TASK_ALL_DONE]]
+
+## 批次：2026-12-24 全线路与模型漂移核验、残留线路产物清理
+
+### 结论
+- 3 个 ZCode provider（主力/免费/省钱）全活跃；4 条网关渠道 WB/QW/QD/OC 中 OC 整渠道停用、WB/QW/QD 在用。
+- 12 个现役模型：10 条可用或已接入；Qwen-3.8-Max（QW 502 / QD ok0/2）与 DeepSeek-4-Pro（QD ok0/8 / 502）实际失效。
+- 唯一别名漂移：MiMo-2.6-Pro（model-hidden.json:51-55 按 OC 整渠道关闭隐藏；旧 alias map 仍保留 WB 条目，价源重算只给 OC 条目，隐藏裁剪后消失），与 Hy4.1 改动无因果。
+- DSH 投影 11 模型零漂移，`tools/dsh_sync.py --check` exit 0；`tools/check-zgate-policy.py` exit 0。
+
+### 清理（已完成）
+- 删除 OC 退役探测产物：providers/opencode-go/probe/results/20261019/（3 文件）、evidence/opencode-models-doc-snapshot.html。
+- 删除隐藏正规化前备份：C:/Users/.../.zcode/v2/model-hidden.json.bak、model-alias-map.json.bak-hide正规化-20261118081736。
+- 滚动备份瘦身：wb_pricing.json.bak-* 保留最近 1 份（删 28），provider_config.json.bak-* 保留 4 组各最新 1 份（删 72）；保留全部日志、归档报告与现役配置。
+
+### 验收
+- `model_alias.py --slot auto --check --arena` exit 1（仅 MiMo-2.6-Pro 消失 + 其档位守门告警）；`dsh_sync.py --check` exit 0；`check-zgate-policy.py` exit 0；7871 /health HTTP 200 / 12 模型。
+- 清理后回读：OC_20261019_EXISTS=False、OC_SNAPSHOT_EXISTS=False、WB_BAKS=1、ZCODE_BAKS=4；现役配置全在。
+
+[[TASK_ALL_DONE]]
+## 批次：2026-12-24 边界收清（真源比对 / 门禁 / 真实聊天探活）
+
+### 结论
+- 导出 inventory 后比对 --source dsh 与 compat：两者模型集合与 12 条规则完全一致（ONLY_* = 空）；--source dsh 报「模型表有变化」仅因 cordis.patch.yml 额外保留 gy provider 的 3 个 Gemini 模型（gemini-3.5-flash-lite / gemini-3.8-flash / gemini-4-hydrogen，_merge_patch 保留非 zcode-* provider），非真源漂移。
+- check-docs.py：docs/reports/MODEL-SYNC-20261224-1205.md 被 .git/info/exclude 挡住，已 git add -f 纳入索引，exit 0（79 篇文档全部通过）。
+- check-secrets.py：PROGRESS.md 两处本机用户目录已脱敏为 C:/Users/...，exit 0（294 文件无敏感命中）。
+- 7871 网关 12 模型真实聊天小样本探活：8 有效 / 4 无效；DeepSeek-4-Flash、DeepSeek-4-Pro、Qwen-3.8-Max 25s 超时，Qwen-3.8-Flash 502；其余 7 个「content 空」是 max_tokens=8 被 reasoning 吃光，提到 64 后均正常返回。
+
+### 清理
+- 删除本轮为校验生成的 modelbus-inventory.json（备份于 modelbus-inventory.json.bak-20261224-134700），恢复默认 compat 模式零漂移。
+
+### 验收
+- dsh_sync.py --check exit 0；check-docs.py exit 0；check-secrets.py exit 0；7871 /v1/models 200 / 12 模型。
+
+[[TASK_ALL_DONE]]
+
+## 批次：2026-12-27 workbuddy2api 更新至 v2026.12.25.2259（附开机 cmd 弹窗定位）
+
+### 结论与改动
+- workbuddy 仓库落后 misakano/main 118 提交；按最新 Release tag `v2026.12.25.2259` 更新到分支 `update/v2026.12.25.2259-20261227`，本地补丁重放为提交 `421b3b2`（脱敏自动生成 api_key 日志 + .gitignore 忽略本地密钥/日志）。
+- 重编 `gateways/upstream/workbuddy/wb2api.exe`（go1.26.10，`-trimpath -ldflags "-s -w -X main.appVersion=2026.12.25.2259"`，PE console subsystem=3 与旧版一致）；旧 exe 备份 `wb2api.exe.bak-20261227-1218`。
+- workbuddy 开机自启根因：`zgate.json` 的 workbuddy 为 `policy=ondemand` 但带每日窗口（含 `11:57-12:12`，给 12:00 模型同步留的），zgate 启动时若落在窗口内就按常驻拉起 → 12-27 12:04 开机即起，并非注册表/计划任务自启；窗口策略未改。
+- 开机后弹出的控制台窗归因：HKCU Run `MnekoLocalRuntime` 的 `powershell.exe -WindowStyle Hidden` 在本机默认终端=Windows Terminal 时仍显示可见 PowerShell 窗口（实测复现）；已改为 `wscript.exe //B C:\Users\...\AppData\Local\MnekoLocalRuntime-launch.vbs`（`WScript.Shell.Run ..., 0` 隐藏），`MnekoLocalRuntime-hidden.ps1`/mnekod 功能保留。
+- 排除项：AMD `cmd /C AMDRSServ.exe`（RadeonSoftware 链）与 `ShellcrashRules-PublicNodes`/`ModelBus 模型同步` 的延迟启动在实测中均无可视窗口。
+
+### 验收
+- workbuddy：`go build ./...`、`go vet ./...`、`go test ./...` 均 exit 0；新版 exe SHA256 前 16 位 `50BEA34725122219`；12:18:27 被 zgate 按需拉起（pid 22216），`/healthz` HTTP 200（total=8 healthy=5），12:18:27 后 workbuddy.stdout.log 持续 200 请求。
+- 自启修复：HKCU Run 回读为 wscript 新命令、VBS 存在；wscript→powershell hidden 实测 0 个可见控制台/终端窗口（原 `Start-Process powershell -WindowStyle Hidden` 会显示 Windows PowerShell 窗口）。
+
+## 批次：2026-12-27 workbuddy2api 升级 main（X-Device-Token）与账号 401 掉线取证
+
+### 结论与改动
+- 升级到 tag 后 12:18:31 起 8 个账号陆续 401（APISIX），12:21:52–12:24:25 全部被禁用；隔离副本用旧版 exe + 升级前 state/auth 复测仍 503/401，上游响应头 `WWW-Authenticate: Bearer realm="copilot", error="invalid_token", error_description="Session has been revoked, please login again"` → 会话已被服务端吊销，补 `X-Device-Token` 也不恢复，需重新 OAuth 登录。
+- 12-26/27 main 的 8 个提交带回 X-Device-Token 供给 / 令牌上限 4KB / 登录带令牌 / 并发 401 合并等修复；仓库切到分支 `update/main-f3da05d-20261227`（基于 `misakano/main` f3da05d，cherry-pick 本地脱敏补丁 `7cba264`），`go build ./...` / `go vet ./...` / `go test ./...` 全 exit 0；按仓内 AGENTS 本地构建不注入版本，重建 wb2api.exe（20256768B，PE console subsystem=3，SHA256 `579104E4E1ADD2126E498F0493EA305407DF6BA371E20E136858E5F29C7B4D93`）；旧 exe 备份 `wb2api.exe.bak-20261227-1218`。
+- 设备令牌供给：`C:\Users\...\AppData\Local\ZCodeGateway\workbuddy-device-token\` 下 `generate.cjs`（仓内 scripts/device-token）、`run-device-token.cmd`、`update-token.vbs`，调用本机 WorkBuddy 5.9.3 的 `F:\Users\...\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\native\turing-sdk` 生成 v3 token（约 1218B，仅落 `device-token.txt`，不打印正文）；计划任务 `\WorkBuddy-DeviceToken-Refresh`（logon + 每 3 分钟，wscript 隐藏，InteractiveToken SansK）负责刷新。
+- `config.json` 设置 `upstream.device_token_file` 指向该文件（12-27 12:33，备份 `config.json.bak-20261227-1233`、`state.json.bak-20261227-1233`）；12:34:02 触发 zgate 按需拉起新版 pid 27356，`/panel/api/device_token` 回报 mode=file/source=file/ready=true/token_len=1218；当前 healthz 503（healthy=0 disabled=8），待重新登录 8 个 CN 账号后验证。
+- 清理：隔离测试目录 `%TEMP%\wb2api-oldtest`、`%TEMP%\wb2api-maintest`（含临时 token/auth 副本）已删除；`wb2api.exe.oldrun` 已删。
+
+### 验收
+- go build/vet/test exit 0（main 分支）；令牌生成脚本试跑 exit 0（v3: 前缀，1270B），计划任务首次 LastTaskResult=0；面板 `/panel/api/device_token` ready=true；zgate.log 12:34:02–12:34:03 启动就绪；workbuddy.stderr.log 12:34:02 listening on :7863。
+- 待办：8 个账号需在面板 http://127.0.0.1:7863/panel/ 重新 OAuth 登录（设备令牌已就绪，登录请求会带 X-Device-Token）；登录后复核 healthz/真实请求。
+- 为免按需空闲在重登期间停掉 7863 面板，12:35:47 已临时独立启动 wb2api.exe（pid 27240，日志 workbuddy.relogin.*.log），zgate 12:35:56 将其接管为 external（不参与空闲回收）；8 个账号重登完成后应杀掉该进程，zgate 下次请求会恢复按需拉起（配置的 policy 仍是 ondemand）。
+
