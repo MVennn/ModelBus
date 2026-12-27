@@ -55,6 +55,8 @@
 
 它解决的是「一条链上每跳各 45s、四跳串起来 = 三分钟」那种无边界的总等待；单跳链的预算就等于它自己那一跳的窗口。
 
+> 桥接路径（QW messages 等走 `bridge.Forward` 的跳）另有 `bridge.DefaultTimeout` 120s 默认总超时。router 三处桥接调用现传 `Timeout: -1`（不限），与 `chainBudgetSec: -1` 同口径，只由请求 ctx（链预算/客户端断开）与流式 `Idle` 30s 看门狗兜底。2026-12-27：QW 尾跳在 600–800KB 上下文上等响应头超过 120s，被这道硬闸误杀成 `context deadline exceeded`（DeepSeek-4.1-Flash 回落到 QW 时不可用），故取消。
+
 ---
 
 ## 3. 单跳链三条豁免（2026-11-10 连片 502 的直接产物）

@@ -922,6 +922,7 @@ func (s *Server) routeAlias(w http.ResponseWriter, r *http.Request, body []byte,
 			UpstreamModel: t.Upstream,
 			DisplayModel:  model,
 			Ctx:           r.Context(),
+			Timeout:       -1, // 桥接不设 120s 硬闸：交给链预算/客户端 ctx 与流式 Idle 兜底
 			Stream:        streaming,
 			OnChunk:       cw.write,
 		})
@@ -992,6 +993,7 @@ func (s *Server) routeFallback(w http.ResponseWriter, r *http.Request, body []by
 			UpstreamModel: trimPrefixFold(model, "qwen:"),
 			DisplayModel:  model,
 			Ctx:           r.Context(),
+			Timeout:       -1, // 同上：QW 尾跳等响应头可超过 120s
 			Stream:        streaming,
 			OnChunk:       cw.write,
 		})
@@ -1985,6 +1987,7 @@ func (s *Server) attemptChain(w http.ResponseWriter, r *http.Request, body []byt
 			UpstreamModel: hop.Upstream,
 			DisplayModel:  model,
 			Ctx:           r.Context(),
+			Timeout:       -1, // 桥接不设 120s 硬闸：QW 尾跳大上下文等头可超 120s
 			Stream:        streaming,
 			OnChunk:       cw.write,
 		}

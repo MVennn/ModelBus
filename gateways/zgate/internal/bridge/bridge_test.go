@@ -198,6 +198,29 @@ func TestForwardTimesOut(t *testing.T) {
 		t.Fatalf("unexpected body: %s", res.Body)
 	}
 }
+
+func TestForwardNegativeTimeoutNoTotalCap(t *testing.T) {
+	// 负数 Timeout = 不设总超时（router 传 -1）：慢上游仍应成功，不能被默认 120s 硬闸误杀。
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(250 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"late"}]}`))
+	}))
+	defer slow.Close()
+
+	res := Forward(slow.Client(), Options{
+		Protocol:      "messages",
+		Base:          slow.URL,
+		Key:           "k",
+		Body:          []byte(`{"model":"m","messages":[{"role":"user","content":"hi"}]}`),
+		UpstreamModel: "m",
+		DisplayModel:  "m",
+		Timeout:       -1,
+	})
+	if res.Status != 200 {
+		t.Fatalf("negative timeout should not cap the call: status=%d %s", res.Status, res.Body)
+	}
+}
+
 func TestForwardStreamAnthropicToolCall(t *testing.T) {
 	// 流式路径必须把 tool_use 翻译成 chat tool_calls，并以 tool_calls 收尾。
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

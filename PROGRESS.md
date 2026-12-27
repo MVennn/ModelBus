@@ -4376,3 +4376,12 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 待办：8 个账号需在面板 http://127.0.0.1:7863/panel/ 重新 OAuth 登录（设备令牌已就绪，登录请求会带 X-Device-Token）；登录后复核 healthz/真实请求。
 - 为免按需空闲在重登期间停掉 7863 面板，12:35:47 已临时独立启动 wb2api.exe（pid 27240，日志 workbuddy.relogin.*.log），zgate 12:35:56 将其接管为 external（不参与空闲回收）；8 个账号重登完成后应杀掉该进程，zgate 下次请求会恢复按需拉起（配置的 policy 仍是 ondemand）。
 
+
+## 批次：2026-12-27 13:16 QW 尾跳 120s 桥接硬超时取消（DeepSeek-4.1-Flash 回落不可用）
+
+### 改动
+- 根因：`DeepSeek-4.1-Flash` 链 WB→QW；WB 账号 401 全部 disabled 时（12:21–12:42）回落到 QW，12:22:49–12:27:30 的 6 次请求（in 610–835KB）卡在等 QW 响应头。之前取消的是 `chainBudgetSec`（90s→-1），但 `gateways/zgate/internal/bridge/bridge.go` 的 `DefaultTimeout = 120s` 仍在 `Forward` 里 `context.WithTimeout` 硬截断，报 `bridge upstream error: Post .../messages: context deadline exceeded`（12:27:02、12:27:30）。实测 QW：tiny stream TTFB 25–50s、non-stream 21s，600KB+ 上下文会超过 120s。
+- 修复：`bridge.Forward` 的 `Options.Timeout < 0` 表示不设总超时（0 仍用 DefaultTimeout 120s）；router 三处 `bridge.Options`（routeModel / routeFallback / attemptChain）传 `Timeout: -1`，与 `chainBudgetSec: -1` 同口径，由请求 ctx 与流式 Idle 30s 看门狗兜底。新增 `TestForwardNegativeTimeoutNoTotalCap`；docs/ROUTING-POLICY.md §2 补说明。
+
+### 验收
+- `gofmt` exit 0；`go vet ./...` exit 0；`go test ./internal/bridge ./internal/router -count=1` exit 0；`restart-zgate.cmd` exit 0（13:16:37 /health 200，zgate pid 27856，备份 zgate.exe.bak-deploy-20261227-131631）；换版后 DeepSeek-4.1-Flash 请求 0.5s 返回 200。换版后 QW 直连 legacy 路由（model qwen:deepseek-v4.1-flash）返回 200、0.54s（TTFB 0.25s），桥接跳正常。

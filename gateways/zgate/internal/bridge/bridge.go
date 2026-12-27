@@ -26,9 +26,9 @@ import (
 // maxUpstreamTokens 是桥接上游接受的 max_tokens 上限（Anthropic Messages 约定）。
 const maxUpstreamTokens = 65536
 
-// DefaultTimeout bounds one upstream bridge call. The JS bridge used 120s; a
-// bridge call is a single non-streaming round trip, so a hard ceiling is safe
-// and stops a hung upstream from pinning the request forever.
+// DefaultTimeout bounds one upstream bridge call when Options.Timeout is 0.
+// A negative Options.Timeout disables this ceiling and leaves the deadline to
+// the inbound request context (chainBudget / client disconnect).
 const DefaultTimeout = 120 * time.Second
 
 // DefaultIdle 是流式桥接的「空闲上限」：上游连上后若连续这么久一个字节都没发，
@@ -54,7 +54,10 @@ type Options struct {
 	Body          []byte
 	UpstreamModel string
 	DisplayModel  string
-	Timeout       time.Duration
+	// Timeout 是桥接调用的总超时：0 = DefaultTimeout（120s）；负数 = 不设总超时，
+	// 交给 Ctx（链预算 / 客户端断开）与流式 Idle 看门狗兜底（2026-12-27：QW 尾跳
+	// 大上下文等响应头会超过 120s，硬闸会把它误杀成 context deadline exceeded）。
+	Timeout time.Duration
 	// Ctx is the inbound request context; cancellation stops the upstream
 	// call instead of pinning a connection after the client has gone away.
 	Ctx context.Context
@@ -105,15 +108,19 @@ func Forward(client *http.Client, opts Options) Result {
 	}
 
 	timeout := opts.Timeout
-	if timeout <= 0 {
+	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
 	parent := opts.Ctx
 	if parent == nil {
 		parent = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(parent, timeout)
-	defer cancel()
+	ctx := parent
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(parent, timeout)
+		defer cancel()
+	}
 
 	// 流式上行：把上游的流式响应逐 delta 经 OnChunk 推给客户端，首字不再等整段。
 	// 与旧版的区别：上游也按 stream=true 请求，桥接器边收边发，而不是收完再合成一个 chunk。
