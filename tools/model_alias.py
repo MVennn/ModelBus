@@ -179,6 +179,12 @@ QW_BASE = "https://maas.qianwenaiapi.com/apps/anthropic/v1"
 # 预付额度的边际单价就是 0，所以整段窗口内按 0 记账；额度真烧光时上游返回配额错误，
 # 路由的 hopFatal + 冷却会把这跳摘掉，不需要有人回来改配置。
 QW_CREDIT_UNTIL = "2027-10-28"
+# 2026-12-28 用户口径（原文复核）：「qw分组只留deepseek的模型就好了，
+# 其他的模型都可以移除。目前只有qd qw wb三个渠道 qw分组留deepseek
+# qd留free wb是主要的」—— QW 只留 DeepSeek 尾跳，QD 只留免费权益/0 价，
+# WB 承载其余主力/省钱型号；OC 整渠道隐藏。
+QW_DEEPSEEK_ONLY = True
+QW_DEEPSEEK_HINTS = ("deepseek",)
 
 # Hand-picked core. `~/.zcode/v2/arena-main.json` can add more (see
 # tools/arena_leaderboard.py); `--no-arena` restores this list only.
@@ -224,13 +230,9 @@ LOW_ORDER = [
     # 旗舰先行（用户 2026-11-09 从主力下沉，价格 >LOW_MAX 故必须留在名单里）；
     # 同厂商仍受 VENDOR_QUOTA=2 约束：HY 为 hy4std + hy4flash，QW 为 Max + 一条 Flash。
     "chat:cn:hy4std",                # 腾讯：旗舰（0.29，原主力第一位）
-    "chat:qoder:Qwen3.8-Max",        # Qwen：旗舰（0.43，原主力贵备份）
-    # 千问官方 Tail 跳（2026-11-19 用户口径）：QD 侧 Qwen 一直在排队
-    # （403/10605 isQueued，网关要白等 90s），官方 MaaS 同型号秒回，
-    # 所以两条 Qwen 都必须带上 QW 尾跳。显式写 qwen: 前缀 —— 裸名会被
-    # classify 猜成 OC 的同名免费跳（OC 已整渠道隐藏，等于没兜底）。
-    "messages:qwen:qwen3.8-max",
-    "messages:qwen:qwen3.8-flash",   # Qwen：中文 / 长输出（AA 基准附近）
+    # 2026-12-28 口径：QW 渠道只留 DeepSeek 系（现役 qwen:deepseek-v4.1-flash
+    # 已由 MERGE_ACROSS_PROTOCOL 并进主力 DeepSeek-4.1-Flash 链尾），
+    # 两条 Qwen 旗舰/轻量从白名单撤出，不再从价格源补入。
     # 2026-12-21 用户口径：Qoder 只收录免费权益（is_free）/ 0 价型号与 DeepSeek 系。
     # Qwen3.8-Flash 免费窗口已关（is_free=false），原 "chat:qoder:Qwen3.8-Flash" 撤掉；
     # Qoder 的 DeepSeek 两款（is_free=false，按型号名命中 DeepSeek 系）收录：
@@ -281,9 +283,9 @@ SCORE_MIN_VALUE = 1.0
 # Base models whose free GB tier is folded into the paid entry instead of being
 # listed separately: the paid entry tries the free upstream first, then the paid
 # one, then CN. Display name keeps the paid price.
-MERGE_FREE_GB = {"deepseek-v4.1-flash", "qwen3.8-flash", "qwen3.8-max"}
+MERGE_FREE_GB = {"deepseek-v4.1-flash"}
 # 同一型号允许 chat 与 messages 跳并进同一条链（路由按每跳自己的协议派发）。
-MERGE_ACROSS_PROTOCOL = {"deepseek-v4.1-flash", "qwen3.8-flash", "qwen3.8-max"}
+MERGE_ACROSS_PROTOCOL = {"deepseek-v4.1-flash"}
 
 # WB（WorkBuddy）永远是第一消费来源：排序键里给它最高的固定优先级，
 # 不看价格、不受任何「临时降级」开关影响。历史教训 2026-11-05：曾用一个
@@ -304,12 +306,9 @@ WB_FIRST_CHANNELS = {"WB"}
 CHANNEL_RANK = {"WB": 0, "OC": 1, "QD": 1, "QW": 2}
 CHANNEL_RANK_DEFAULT = 4
 
-# 千问旗舰 / 轻量：QW（官方 MaaS 预付额度）必须排在 QD 之前。
-# 2026-11-19 实测：QD 只在 08:58-09:15 / 20:58-21:15 / 21:58-22:15 三个窗口内
-# 真能回包，窗口外一律 403/10605 isQueued 排队 90s 起；等它超时期间 zgate 已经
-# 给客户端交了 200 的空正文，QW 兜底根本轮不到。QW 这边是每模型 1M tokens
-# 试用池（边际单价 0）+ 秒回，所以这两条型号把 QW 提到链首。
-QW_FIRST_MODELS = {"qwen3.8-max", "qwen3.8-flash"}
+# 千问链首特例已停用（2026-12-28）：QW 只留 DeepSeek 尾跳，
+# 按 CHANNEL_RANK 垫在所有付费跳之后；不再为 Qwen 型号抢链首。
+QW_FIRST_MODELS: set[str] = set()
 
 # 千问「每模型 1M tokens」试用池到期日（¥300 额度见 QW_CREDIT_UNTIL）。
 # 试用池到期后边际成本从 0 变真钱，所以它比额度本身更早需要预警 —— 见 write_quota_windows。
@@ -672,6 +671,43 @@ def read_env(path: Path) -> dict[str, str]:
     except FileNotFoundError:
         pass
     return out
+
+
+# ---- 写 alias map 后核对 zgate 启动自检（channelPolicy x 别名链） --------
+#
+# 2026-12-28 11:11 每日同步把 DeepSeek-4.1-Flash 从 QD 双跳改成 WB+QW，QD 退化为
+# 纯单跳；zgate.json 的 QD 段还留着多跳字段，13:11 网关停掉后 watchdog 每分钟
+# 拉起都被 main.go:162 的 ValidatePolicies Fatal 拦住。channelPolicy 与 alias 链必须
+# 一起演进：这里在写完 alias map 之后立刻跑离线自检，Fatal 时打印待删字段并返回 1，
+# 让 sync-models.ps1 记一次失败，而不是把炸弹留到下一次重启。仅查 zgate.json 与
+# alias_map，不改它们；判据与 gateways/zgate/internal/router/policy.go 对齐。
+# 注：如果调用方用 --alias-map 传了夹具路径，跳过本机 zgate 核对。
+def check_zgate_policy_after_write(alias_file: Path) -> int:
+    if alias_file.resolve() != alias_path(None).resolve():
+        return 0
+    repo_root = Path(__file__).resolve().parent.parent
+    zgate_json = repo_root / "gateways" / "zgate" / "zgate.json"
+    checker = repo_root / "tools" / "check-zgate-policy.py"
+    if not checker.exists() or not zgate_json.exists():
+        return 0
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(checker)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(repo_root), timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[zgate-policy] 自检无法执行：{exc}", file=sys.stderr)
+        return 1
+    fatal = [ln for ln in (proc.stdout + proc.stderr).splitlines() if ln.startswith("[FAIL]")]
+    if proc.returncode != 0:
+        print("[zgate-policy] 写完 alias map 后 channelPolicy 与链形态不匹配，",
+              "照这份配置重启 zgate 会拒绝启动：", file=sys.stderr)
+        for ln in fatal:
+            print("  " + ln, file=sys.stderr)
+        print("  处理：按提示删掉 zgate.json 对应渠道的多跳字段，或恢复多跳链", file=sys.stderr)
+        return 1
+    return 0
 
 
 def provider_rules(cfg: dict) -> list[dict]:
@@ -1901,14 +1937,22 @@ def base_of(channel: str, upstream: str | None = None) -> str:
     return CHANNEL_BASE.get(channel, OC_BASE)
 
 
-# 2026-12-21 用户口径：Qoder 只收录免费权益（is_free）/ 0 价型号，加 DeepSeek 系。
+# 2026-12-28 原文复核：Qoder 只收录免费权益（is_free）/ 0 价型号，不再按 DeepSeek 系放行付费型号。
 # qoder_sync.in_scope() 用同一口径筛写入的 qoder: 种子；这里拦的是 alias 链里已有的 QD 跳
 # 与白名单补入项。两处一起改。
-QD_DEEPSEEK_HINTS = ("deepseek",)
+QD_DEEPSEEK_HINTS: tuple[str, ...] = ()
+
+
+def qw_included(item: dict) -> bool:
+    """2026-12-28 用户口径：QW 渠道只留 DeepSeek 系，其余上游不进统一收录。"""
+    if not QW_DEEPSEEK_ONLY or str(item.get("channel") or "") != "QW":
+        return True
+    return any(hint in str(item.get("upstream") or "").lower()
+               for hint in QW_DEEPSEEK_HINTS)
 
 
 def qd_included(item: dict, qd: dict[str, dict]) -> bool:
-    """该条 hop 是否允许出现在统一收录里：只限 Qoder 的免费权益/0 价型号与 DeepSeek 系。"""
+    """该条 hop 是否允许出现在统一收录里：只限 Qoder 的免费权益/0 价型号。"""
     if str(item.get("channel") or "") != "QD":
         return True
     upstream = str(item.get("upstream") or "")
@@ -1937,6 +1981,8 @@ def family_entries(items: list[dict], wb: dict, qd: dict, slot: str) -> list[dic
     """
     families: dict[tuple[str, str], dict[str, dict]] = {}
     for item in items:
+        if not qw_included(item):
+            continue
         if not qd_included(item, qd):
             continue
         _CHANNEL_ITEMS[item["channel"]] = _CHANNEL_ITEMS.get(item["channel"], 0) + 1
@@ -3148,6 +3194,7 @@ def main() -> int:
         "legacy": legacy,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(alias_tmp, alias_file)
+    policy_rc = check_zgate_policy_after_write(alias_file)
     write_quota_windows()
     print(f"\n已写入 {path.name}（备份：{backup.name}）")
     print(f"已写入 {alias_file}")
@@ -3155,7 +3202,7 @@ def main() -> int:
     # a fixture/sandbox must not overwrite the local DSH profile.
     if not args.no_dsh and args.config is None:
         sync_deepseek_harness(path)
-    return 0
+    return policy_rc
 
 
 if __name__ == "__main__":
