@@ -30,11 +30,8 @@
     },
     "QD": {
       "softCooldownSeconds": 0,
-      "silenceCooldownSeconds": 20,
-      "rateLimitBackoffMs": -1,
       "firstBlockMs": 0,
       "hedgeAfterMs": 0,
-      "maxParallel": 2,
       "headerTimeoutSec": 0
     }
   },

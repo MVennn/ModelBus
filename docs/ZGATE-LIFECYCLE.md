@@ -181,7 +181,7 @@ func (s *Supervisor) ApplyConfig(cfg map[string]config.Child) (applied, unknownK
 | 裸 `go build .` 后无窗版变控制台版 | 单包模式把 exe 原地覆盖，产物在 `.gitignore` 里救不回 | 编译入口收口到 `build.py`；见 [PITFALLS.md](PITFALLS.md) §20 |
 | 改了 Go 代码但行为没变 | 只调了 `/admin/reload`，旧二进制没换 | 跑 `tools/zgate-lifecycle/restart-zgate.cmd`；见 §3 |
 | 换版后 `/health` 一直不通 | 新二进制启动失败 / 端口占用 | `deploy-zgate.ps1` 自动回滚旧二进制并恢复 watchdog；查日志与 `netstat -ano \| findstr 7871` |
-| `/health` 不通且 `zgate-launch.log` 只有 `up=False` | 启动自检 `ValidatePolicies` 拒绝启动（某渠道只服务单跳模型却配了多跳字段），错误只走 stderr | 先跑 `zgate status` 看「策略自检」段；`zgate-launch.log` 现已记下子进程 stderr（`stderr: …` 行）；删掉该渠道的多跳字段后重启。见 [PITFALLS-40-61.md](archive/PITFALLS-40-61.md) §61 |
+| `/health` 不通且 `zgate-launch.log` 只有 `up=False` | 启动自检 `ValidatePolicies` 拒绝启动（某渠道只服务单跳模型却配了多跳字段），错误只走 stderr；常见于每日模型同步重写 alias 链后（2026-12-28 QD 退化成纯单跳即此例） | 先跑 `zgate status` 看「策略自检」段；`zgate-launch.log` 现已记下子进程 stderr（`stderr: …` 行）；删掉该渠道的多跳字段后重启或 `POST /admin/reload`。同步写入链尾已接 `tools/check-zgate-policy.py` 自检（Fatal 让 `model_alias.py --apply` 返回 1）。见 [PITFALLS-40-61.md](archive/PITFALLS-40-61.md) §61 |
 | watchdog 没恢复，掉线后不自愈 | 换版中断在停 watchdog 之后 | 重新启用任务，或用 `install-lifecycle.ps1` 校正动作 |
 | 计划任务动作被改坏 | 手工改过任务 / 脚本路径迁移 | 跑 `install-lifecycle.ps1` 重新部署并校正 |
 | 编译候选把运行中的 exe 覆盖了 | 没带 `--candidate` | 一律 `python gateways/zgate/build.py --candidate`，产物名 `zgate.candidate.exe` |
