@@ -4400,3 +4400,14 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 - 全量测试 18/18 通过（含 `test_qoder_scope.py` 5 项、`test_model_alias_*.py` 7 项）；`check-project.py` 9 项、`--semantic` 4 项、`check-zgate-policy.py` 均 exit 0；`model_alias.py --check` 与 `dsh_sync.py --check` 均 exit 0；`git diff --check` exit 0。
 - 提交：`0375a77`（zgate channelPolicy 对齐）、`c5410b7`（model_alias 同步后核对 channelPolicy）、`e0df55c`（qoder free-only + 文档 + 单测）；`git push origin main` exit 0（c5410b7..e0df55c），工作树干净。
 - 边界：QD 快照 `Qwen3.8-Max` 标 `is_free=true` 但 `price=0.5`，按折算归省钱档；8790 离线时快照回落，实际免费权益未发请求实测；DSH 界面刷新需宿主重载。
+
+## 批次：2026-12-28 13:31 zgate 未自启动 / watchdog 反复拉起失败（channelPolicy 漂移）
+
+### 改动
+- 现象：无 zgote 进程/服务；实际对象 zgate 自 11:11 同步后启动自检 Fatal，`ModelBus-zgate-watchdog`（LogonTrigger + 每 PT1M）每分钟拉起失败；`zgate-launch.err.log` 报 `策略完全无效（渠道只服务单跳模型，多跳字段永远读不到） channel=QD 字段=[maxParallel=2,silenceCooldownSeconds=20,rateLimitBackoffMs=-1]`。
+- 根因：11:11 每日同步把 `DeepSeek-4.1-Flash` 从 QD 双跳改为 WB→QW，QD 退化为纯单跳；`gateways/zgate/zgate.json` 的 `channelPolicy.QD` 未同步删多跳字段，`main.go:162` 据此拒绝启动；13:11 网关被外部停止后 watchdog 一直拉不起。
+- 修复：删 QD 三个多跳字段；`tools/model_alias.py` 写完 alias map 后调用 `tools/check-zgate-policy.py`（Fatal 时使 `--apply` 返回 1）；`docs/ZGATE-LIFECYCLE.md` 排障表补同步漂移成因与自检说明。
+
+### 验收
+- `POST /admin/reload` 生效且 watchdog 自动拉起；`/health` HTTP 200，`zgate.exe status` 运行中 exit=0；`check-project.py` 9 项通过、`check-zgate-policy.py` exit=0（保留 WB WARN 不拦）；提交 `0375a77`、`c5410b7` 已推送 origin/main；教训库新增 `Lmy6u9xap`。
+- 边界：13:11 zgate 被谁停止未留日志证据；未做注销/重启后的冷启动复测。
