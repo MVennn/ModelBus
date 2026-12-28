@@ -4385,3 +4385,18 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 
 ### 验收
 - `gofmt` exit 0；`go vet ./...` exit 0；`go test ./internal/bridge ./internal/router -count=1` exit 0；`restart-zgate.cmd` exit 0（13:16:37 /health 200，zgate pid 27856，备份 zgate.exe.bak-deploy-20261227-131631）；换版后 DeepSeek-4.1-Flash 请求 0.5s 返回 200。换版后 QW 直连 legacy 路由（model qwen:deepseek-v4.1-flash）返回 200、0.54s（TTFB 0.25s），桥接跳正常。
+
+
+## 批次：2026-12-28 13:30 三渠道分工收敛（QW=DeepSeek / QD=free / WB=主力）
+
+### 改动
+- 用户原文复核：「qw分组只留deepseek的模型就好了，其他的模型都可以移除。目前只有qd qw wb三个渠道 qw分组留deepseek qd留free wb是主要的」。
+- `tools/model_alias.py`：`QW_DEEPSEEK_ONLY=True` + `qw_included()` 只收 `deepseek` 上游；`QW_FIRST_MODELS` 置空，两条 Qwen 撤出白名单/合并集；`QD_DEEPSEEK_HINTS` 置空，QD 仅收 `is_free`/0 价。
+- `providers/qoder/qoder_sync.py`：`QODER_DEEPSEEK_HINTS` 置空，与 `qd_included` 同口径；同步报错文案与 `tests/test_qoder_scope.py` 断言改为 free-only。
+- `docs/QWEN.md` §4.6.2、`docs/MODEL-ALIAS.md` §3.2 同步口径；`%USERPROFILE%\.zcode\v2\model-hidden.json` 仅隐藏 `Qwen-3.8-Flash`（QD `is_free=false`），解除 `Qwen-3.8-Max` 隐藏（QD `is_free=true`）。
+- 现役投影同步到 7 条（主力 `DeepSeek-4.1-Flash` = WB→QW；免费 `HY4.1-Flash-Free` = WB；省钱 5 条 = WB），`dsh_sync.py --apply` 同步 `cordis.patch.yml` 与 `zcode-model-ledger.json`；备份 `cordis.patch.yml.bak-dshsync-20261228-132432`（13:17:33 版）与 `...-111556`（10:36:31 版）。
+
+### 验收
+- 全量测试 18/18 通过（含 `test_qoder_scope.py` 5 项、`test_model_alias_*.py` 7 项）；`check-project.py` 9 项、`--semantic` 4 项、`check-zgate-policy.py` 均 exit 0；`model_alias.py --check` 与 `dsh_sync.py --check` 均 exit 0；`git diff --check` exit 0。
+- 提交：`0375a77`（zgate channelPolicy 对齐）、`c5410b7`（model_alias 同步后核对 channelPolicy）、`e0df55c`（qoder free-only + 文档 + 单测）；`git push origin main` exit 0（c5410b7..e0df55c），工作树干净。
+- 边界：QD 快照 `Qwen3.8-Max` 标 `is_free=true` 但 `price=0.5`，按折算归省钱档；8790 离线时快照回落，实际免费权益未发请求实测；DSH 界面刷新需宿主重载。
