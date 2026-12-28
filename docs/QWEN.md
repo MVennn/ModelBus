@@ -1,9 +1,10 @@
 # 千问 AI 平台（qianwenai / maas）
 
 > **一句话**：千问平台是**只提供 Anthropic Messages 协议**的直连上游，经 `zgate`
-> 协议桥接入免费组；免费额度是「每模型 1M tokens、2026-12-15 到期、用完即停」的试用池，
-> 由**四道漏斗**从 506 条额度里筛出 14 个真能用的模型，全部按 0 积分进免费组。
-> **「14 个」是 2026-10 快照**；2026-12-26 实测：免费组 2 条（`HY4.1-Flash-Free` / `Qwen-3.8-Flash`），`Qwen-3.8-Max` 在省钱组（QW→QD），`DeepSeek-4.1-Flash` 在主力组（WB→QW）。
+> 协议桥接入。2026-12-28 起按三渠道分工收敛：**QW 只留 DeepSeek 模型**
+> （现役 `DeepSeek-4.1-Flash` 主力链尾跳 `WB → QW`），QD 只留免费权益/0 价
+> （`Qwen3.8-Max` 走 `QD:Qwen3.8-Max`，归省钱档），WB 是主力；QW 侧两条 Qwen
+> 型号（`Qwen-3.8-Flash` / `Qwen-3.8-Max`）已移除，`Qwen-3.8-Flash` 显式隐藏。
 >
 > **状态：已接入（2026-10-28）。** 本篇是接入正本；通用方法见
 > [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §0，命名与链路规则见 [MODEL-ALIAS.md](MODEL-ALIAS.md)。
@@ -22,7 +23,7 @@
 | 额度 | 两段：① 每模型 1M tokens 试用池，**2026-12-15** 到期；② ¥300 学生预付额度，**一年有效、到期作废** |
 | 「免费额度用尽即停」 | **已开启**（全部 506 个模型） |
 | 账单 | ¥0.00 |
-| 已收录 | `deepseek-v4.1-flash`（主力链路尾跳）、`qwen3.8-max`、`qwen3.8-flash`（见 §4.6.2）。2026-10-29 其余集合体与单型号下线 |
+| 已收录 | `deepseek-v4.1-flash`（`DeepSeek-4.1-Flash` 主力链尾跳，见 §4.6.1）。两条 Qwen 型号 2026-12-28 从 QW 撤出，见 §4.6.2；2026-10-29 其余集合体与单型号下线 |
 
 已收录（显示名 → 上游 id）：
 
@@ -209,21 +210,19 @@ DeepSeek-4.1-Flash
   这是 2026-10-28 新加的能力，之前一条链只能是同一种协议。
 - 代价：QW 跳早先是**非流式桥接**（2026-10-28 口径），2026-11-09 起桥按流式双路径转发（见 §7.1）；但它仍按价格排在链尾，只在兜底时发生。
 
-### 4.6.2 两条 Qwen 型号的 QW 跳到链首（2026-11-19）
+### 4.6.2 两条 Qwen 型号的 QW 跳已退役（2026-11-19 链首特例 → 2026-12-28）
 
-磁盘活数据现状（`model-alias-map.json`）：
+2026-11-19 曾因 QD 侧 Qwen 排队（403 `10605 isQueued`）把 `qwen3.8-max` / `qwen3.8-flash`
+用 `QW_FIRST_MODELS` 抢排链首；2026-12-15 每模型 1M 试用池到期且开关关闭后直连回 401
+`InvalidApiKey`，2026-12-28 按用户三渠道分工口径彻底收窄：
 
-```bash
-Qwen-3.8-Max    QW:qwen3.8-max      (messages, 0.00) -> QD:Qwen3.8-Max   (chat, 0.43)
-Qwen-3.8-Flash  QW:qwen3.8-flash    (messages, 0.00)                      # 仅 QW 一跳（QD 已撤）
-```
-
-- 与 §4.6.1 里 DeepSeek 的「QW 垫尾」不同：**QD 侧 Qwen 已不可用**（窗口外 403 `10605 isQueued`、
-  排队 90 s 起，窗口内也常 429），等它超时期间 zgate 先给客户端交了 200 的空正文，
-  QW 兜底轮不到。所以这两条型号由 `QW_FIRST_MODELS` 抢排链首：Qwen-3.8-Max 仍旧 QW→QD；Qwen-3.8-Flash 现在只剩 QW 一跳（QD 跳已撤）。
-- QW 跳必须是 `qwen:` 显式前缀（白名单裸名 `qwen3.8-flash` 会被 classify 猜成 OC 的同名免费跳）；
-  两条都写进 `MERGE_ACROSS_PROTOCOL` 与 `MERGE_FREE_GB`，否则免费跳会被拆成独立的 `-Free` 条目。
-- 实测（经 zgate，2026-11-19 20:30）：Max 3.4 s、Flash 2.6 s，均返回正常正文。
+- `QW_DEEPSEEK_ONLY = True` + `qw_included()`：QW 渠道只收 `deepseek` 上游；
+  `MAIN_ORDER` / `LOW_ORDER` / `MERGE_FREE_GB` / `MERGE_ACROSS_PROTOCOL` 中两条 Qwen 已撤出，
+  `QW_FIRST_MODELS` 置空。
+- `model-hidden.json` 中 `Qwen-3.8-Flash` 显式隐藏（防旧 `full_chain` 带 OC 跳复现）；
+  `Qwen-3.8-Max` 不隐藏，按 QD 免费权益走 `QD:Qwen3.8-Max`（省钱档）。
+- 现役 QW 仅 `DeepSeek-4.1-Flash` 的尾跳（§4.6.1）；QD 只留 free（`is_free` / 0 价），
+  WB 承载其余主力/省钱型号。
 
 ### 4.7 控制台列了但 API 调不通的三个
 

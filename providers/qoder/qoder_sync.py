@@ -34,7 +34,7 @@ Usage
 
 Notes
 -----
-* 2026-12-21 用户口径：只收录免费权益（is_free）/ 0 价型号与 DeepSeek 系（in_scope()）。
+ * 2026-12-28 用户口径：只收录免费权益（is_free）/ 0 价型号（in_scope()）。
   tools/model_alias.py 的 qd_included() 同口径过滤存量 alias 链；两处一起改。
 * The host hot-reloads provider_config.json (~1s polling); no restart is needed.
 * Probe results are a separate concern: `qoder_probe.py` tests the exact
@@ -161,14 +161,14 @@ def model_price(model: dict) -> float | None:
         return None
 
 
-# 2026-12-21 用户口径：Qoder 只收录「免费权益（is_free）或 0 价」的型号，加 DeepSeek 系。
+# 2026-12-28 原文复核：QD 只留 free（is_free / 0 价），不再按 DeepSeek 名单放行付费型号。
 # tools/model_alias.py 的 qd_included() 用同一口径过滤已有 alias 链里的 QD 跳；两处一起改。
 QODER_SCOPE_FREE_OR_DEEPSEEK = True
-QODER_DEEPSEEK_HINTS = ("deepseek",)
+QODER_DEEPSEEK_HINTS: tuple[str, ...] = ()
 
 
 def in_scope(model: dict) -> bool:
-    """Qoder 型号是否在 ModelBus 收录范围：免费权益/0 价，或 DeepSeek 系。"""
+    """Qoder 型号是否在 ModelBus 收录范围：免费权益/0 价。"""
     if not QODER_SCOPE_FREE_OR_DEEPSEEK:
         return True
     ident = " ".join(str(model.get(k) or "") for k in ("id", "name", "upstream_key")).lower()
@@ -193,7 +193,7 @@ def select_models(models: list[dict], max_price: float) -> tuple[list[dict], lis
             skipped.append(f"{model_id} (routing alias)")
             continue
         if not in_scope(model):
-            skipped.append(f"{model_id} (out of Qoder scope: free/DeepSeek only)")
+            skipped.append(f"{model_id} (out of Qoder scope: free only)")
             continue
         if model.get("enabled") is False:
             skipped.append(f"{model_id} (disabled upstream)")
@@ -452,7 +452,7 @@ def main() -> int:
             )
             return 0
         raise SystemExit(
-            "Qoder 清单里没有可写入的模型（只收录免费权益/0 价与 DeepSeek）"
+            "Qoder 清单里没有可写入的模型（只收录免费权益/0 价）"
             + (f"：{detail}" if detail else "")
         )
 
