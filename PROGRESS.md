@@ -4411,3 +4411,87 @@ QW 上游只提供 Anthropic Messages 协议。`chatToAnthropic`（internal/brid
 ### 验收
 - `POST /admin/reload` 生效且 watchdog 自动拉起；`/health` HTTP 200，`zgate.exe status` 运行中 exit=0；`check-project.py` 9 项通过、`check-zgate-policy.py` exit=0（保留 WB WARN 不拦）；提交 `0375a77`、`c5410b7` 已推送 origin/main；教训库新增 `Lmy6u9xap`。
 - 边界：13:11 zgate 被谁停止未留日志证据；未做注销/重启后的冷启动复测。
+
+## 批次：2026-12-29 21:31 workbuddy2api 升级 main 909a2fa（#459）与重编重启
+
+### 结论与改动
+- workbuddy 仓库 fetch misakano/main：`909a2fa`（2026-12-29T18:04:42+08:00，docs #455 追加说明），自 f3da05d 前进 32 提交，含 #459 0a14eab（device-sdk-variant-guard）、#460 x/net v0.64.0、#458 非回环监听拒绝空/test_key api_key；分支由 `update/main-f3da05d-20261227` 重命名为 `update/main-909a2fa-20261229`，HEAD `08b266c`（本地脱敏提交重放到 909a2fa 上；.gitignore +4、cmd/server/main.go +4/-2，未改全局 git 配置）；仍在 `misakano/main` 前 1 提交，未 push。
+- 旧 exe 备份 `wb2api.exe.bak-20261229-2127`（20,256,768B，SHA256 `579104E4E1ADD2126E498F0493EA305407DF6BA371E20E136858E5F29C7B4D93`），同时备份 `config.json.bak-20261229-2127`、`state.json.bak-20261229-2127`（源 `data/state.json`）。现役 `wb2api.exe` 更新为 28,344,320B，SHA256 `C7E8CDAF69B4239F8812245E6306654F5F25EFEFA1E03858F79FF27FBF580291`，PE console subsystem=3。
+- 本地构建不注入版本（按仓内 AGENTS，面板显示 dev）；`go test ./...` exit 0、`go vet ./...` exit 0、`go build ./...` exit 0、`go build -o wb2api.candidate-20261229.exe ./cmd/server` exit 0。
+- 候选二进制隔离启动：临时目录清空凭证、随机测试 api_key、端口 127.0.0.1:17863、APPDATA/LOCALAPPDATA 指向临时目录；`/panel/` 200，`/healthz` 503（0 账号，符合预期）；临时目录已删。
+- 现役换版由 zgate 按需拉起：zgate `children.workbuddy` state=running pid=13648（父 19328，21:31:20 创建），`/healthz` 200：total=5 healthy=1 reauth_required=4 session_dead=0。新版启动日志「config.json 已补齐 6 个新配置项」：pool.expiring_first_bypass_sticky / pool.expiring_first_min_total / upstream.client_platform / upstream.device_token_max_len / upstream.device_token_node / upstream.device_token_sdk_dir；`/panel/api/device_token` 200：mode=file source=file ready=true stale=false token_len=1222。
+- 为触发按需拉起发过一次未知模型请求（`cn:definitely-no-such-model`）：zgate 返回 400 model_unavailable；wb2api 日志显示该请求被转发上游一次，按账号 嫣然(0b69af7e) 返回 400 model_missing（未出现 401）。启动时余额刷新对存量已吊销账号 Empty.(72abae7f) 续判 401 并禁用（15:32、21:15 已有 401 记录；非本轮更新引入）。
+
+### 验收
+- `git -C gateways/upstream/workbuddy status --short --branch`：分支 `update/main-909a2fa-20261229...misakano/main [ahead 1]`，无 tracked 修改；仅原有未跟踪备份/日志/run.bat/stop-gateway.bat。
+- exe SHA256 与候选一致 `C7E8...0291`，大小 28,344,320B；zgate `/health` 200 且 children.workbuddy state=running pid=13648；7863 `/healthz` 200；启动日志 loaded 5 account(s)（与 21:00 更新前 loaded 5 一致）。
+- 设备令牌文件配置保留且 `/panel/api/device_token` ready=true token_len=1222；旧 `config.json.bak-20261229-2127` 可用于回滚。
+
+### 状态与边界
+- 更新已完成并运行中，等待用户实测是否仍掉线；新 main 的 #459 尚无公开真人实测结论，不能保证不掉线。
+- 用户测试后若空闲 300s，zgate 会回收 wb2api（ondemand），下一次 WB 请求或 21:58–22:15 窗口自动拉起。
+
+## 批次：2026-12-30 13:07 workbuddy2api 切换到 yreidev v1.16.2（配置迁移 + 孤儿凭证隔离）
+
+### 结论与改动
+- 用户请求「https://github.com/yreidev/workbuddy2api-panel/releases/tag/v1.16.2 更新了，帮我更到最新」；将 gateways/upstream/workbuddy 从 misakano main 909a2fa+08b266c 切到 yreidev 正式版 v1.16.2（tag commit `4e88870b4522bc5f6e6a1995d4ddccc87e688a84`，Release published 2026-12-29T13:45:42Z）。
+- 新分支 `update/yreidev-v1.16.2-20261230` 指向 v1.16.2；旧分支 `update/main-909a2fa-20261229`（08b266c）保留用于回滚。未提交/未 push。
+- 采用官方 Windows amd64 Release 二进制：`wb2api-panel-v1.16.2-windows-amd64.zip` SHA256 `3c88a25465315d3ee7044a2a274b646f2d0418d198e861597456e01ed7fc5e29` 与 checksums.txt 一致；解压 `wb2api.exe` 31,881,728B SHA256 `9FC8399D24D14DDE474CDE1E6313E710CFA374C8823A501B777EF91A1ACADA23`，现役 exe 完全一致。
+- 备份（20261230-1302）：`wb2api.exe.bak-20261230-1302`（旧 28,344,320B SHA `C7E8CDAF69B4239F8812245E6306654F5F25EFEFA1E03858F79FF27FBF580291`）、`config.json.bak-20261230-1302`、`state.json.bak-20261230-1302`（源 data/state.json）。
+- 配置迁移：旧 config 的 `upstream.tls_fingerprint` 是字符串（""），yreidev 解析为 bool，直接启动报 `json: cannot unmarshal string into Go struct field .upstream.tls_fingerprint of type bool`；按 yreidev config.example.json 合并迁移（保留 api_key、listen=:7863、state_file、auth_dir、device_token_file、pool/schedule 等已知项），设置 `upstream.tls_fingerprint=true`、`upstream.device_platform=windows`（匹配本机 Windows 官方 WorkBuddy SDK 供票器）、`upstream.device_token_max_age=5m`、`panel.update_channel=stable`、`panel.update_check=true`；`schedule.keepalive_refresh_window`→`keepalive_renew_before=168h`；旧独有字段（pool.model_fallback、thinking、alerting、admin、cn、features.* 等 yreidev 不支持项）不再写入新 schema，备份保留于旧 config。迁移配置已通过 schema 对照（0 issues）并在隔离实例（127.0.0.1:17864、空 auths、临时 APPDATA）验证：`/panel/` 200、`/healthz` 503 total=0 预期、`/panel/api/device_token` 200 ready=true effective_platform=windows。
+- 账号池整理：旧 state 备份仅含 5 个 uid（0b69af7e/72abae7f/7f174a3f/a466f96b/de7cc159），且 5 个在 12-30 13:02 前已全部 disabled（12:07 嫣然 0b69af7e 因 12153 禁用）；auths 目录另有 3 个旧孤儿凭证（1022ea9f/6e489ee7/aa4c3109，不在旧 state，12-27 曾已禁用）。yreidev 会加载 auths 下全部 8 个 json，把其中 6e489ee7 误计为 healthy；已将 3 个孤儿的 json + .bak 共 6 个文件移至 `auths-orphan-20261230/`（未删除），现 auths 仅留原 5 个，加载 total=5、healthy=0。
+- zgate 拉起（原 pid 12704 不变）：对 `/v1/chat/completions` 发未知模型 `cn:definitely-no-such-model` 触发 ondemand；首次启动（pid 27708）遇到 2 个孤儿旧会话 401→12153 并触发 yreidev 60s 止损熔断（503 session_dead_circuit_open）；隔离孤儿并重启后（pid 19116，父 12704，13:07:05 创建），再次触发返回本地 503 no_healthy_account，`/healthz` 503 total=5 healthy=0，未再调用上游。
+- 面板与令牌：`http://127.0.0.1:7863/panel/` 200；`/panel/api/device_token` 200：mode=file source=file ready=true token_len=1218 effective_platform=windows（issued_at 2026-12-30T05:06:01Z / updated_at 13:06:01，文件仍由 WorkBuddy-DeviceToken-Refresh 任务定期刷新）。
+
+### 验收
+- 官方包校验：zip SHA256 `3c88a254...` 与 checksums 匹配；现役 `wb2api.exe` SHA256 `9FC8399D24D14DDE474CDE1E6313E710CFA374C8823A501B777EF91A1ACADA23` 与解压一致；`git rev-parse HEAD`=4e88870b、branch=update/yreidev-v1.16.2-20261230、tracked 修改为空。
+- 隔离迁移配置验证 exit 0：旧 config 直接启动失败（`tls_fingerprint` type bool 报错），迁移后 `/panel/` 200、`/healthz` 503 total=0、device_token API ready=true effective_platform=windows。
+- 生产验证 exit 0：zgate `/health` 200，children.workbuddy state=running pid=19116；7863 `/healthz` 503 `{"healthy":0,"total":5}`（原 5 号均已 disabled，无健康号可测）；panel 200；device_token API 200 ready=true effective_platform=windows token_len=1218；git status tracked clean。
+- 备注：旧 config 备份 `config.json.bak-20261230-1302` 可恢复旧 schema；旧 exe `wb2api.exe.bak-20261230-1302` 可回滚；旧分支保留。未改全局 git 身份/配置。
+
+### 状态与边界
+- 更新完成；现无健康账号，需要用户通过面板重新登录（yreidev 公告提醒：不要短时间反复重登，且当前不带外部令牌稳定的号不要盲推外部令牌）。配置已启用 device_token_max_age=5m 和 platform=windows 以贴合现有 Windows 供票器。
+- 未做真实账号在线回归（无可用账号）；官方二进制未包含本地旧脱敏补丁（首次自动生成配置时 yreidev 源码仍打印 api_key，但本次 config 已存在未触发）；已将 `.api_key_secret`、旧备份、orphan 凭证目录等加入 `.git/info/exclude` 防误提交。
+
+## 批次：2026-12-30 13:22 workbuddy2api 防风控最优配置（yreidev v1.16.2 公告保守预设）
+
+### 结论与改动
+- 用户要求“帮我看一下他的公告然后配置一下他的最优配置让账号不会老是掉”；核对 `docs/announcements.json` 与 GitHub main 一致（pinned `cn-401-device-token-notice` revision 4，2026-12-29T13:35Z），并按 `docs/configuration.md:27-39`、`web/src/lib/config.ts:462-501` 的“防风控保守预设”落配置。
+- 配置备份：`config.json.bak-20261230-1322`（SHA256 `4723AA10FB34B24CFF6E8616EF90273B643E6C59649BBA35EF0BF974B9AFBE47`）、`data/state.json.bak-20261230-1322`（SHA256 `972A866D27B752533EF8DC7601C153B690667638D21958B0F553279E62A14399`）。
+- 通过面板 `POST /panel/api/config` 深合并热保存，实际变更仅 8 项：`pool.max_rpm` 0→6；`schedule.balance_refresh_minutes` 5→30；`schedule.keepalive_account_delay` "0"→"3m"；`schedule.task_account_delay` "2s"→"15s"；`schedule.task_account_jitter` "3s"→"15s"；`schedule.checkin_spread` false→true（checkin_hours 已有 [9,21] 两个时点）；`session_sticky.max_per_account` 0→4（单号活跃粘性会话上限，超限跳过该号，全满 503，老会话不受影响）；`upstream.device_token_file` 清空（同时确认 `device_token` 为空）。
+- 依据与取舍：本机原为单一全局令牌文件被 4 个账号共用，13:17 新登录的 4 个账号均首条请求成功后 1–2 秒内上游 401 / refresh 12153 revoked；公告指出多号共用设备令牌会被关联、仅不带票反复 401 且单端/画像一致才按需外部令牌，维护者 #38 c34 也建议不推外部令牌反而正常时先暂停。故停用外部令牌注入（供票器任务与令牌文件未删除，可在面板/配置恢复路径），并保留 `device_platform=windows`、`device_token_max_age=5m`。未改 `max_in_flight=3`/`max_in_flight_global=2`；checkin_on_add 原已 false。
+- 未重启 wb2api（pid 10216 保持）；POST 返回 200 `{"ok":true,...}` 并热生效；`/panel/api/device_token` 200 变为 `mode=none source=none ready=false effective_platform=windows`；`/panel/api/config` 回读 8 项新值齐全；健康检查仍 503 total=4 healthy=0（4 个账号均已 disabled，无健康号）。
+
+### 验收
+- 配置语义 diff（备份 vs 现配置）：仅上述 8 个字段变化，exit 0。
+- 面板 API：POST `/panel/api/config` 200 `ok:true`；GET `/panel/api/config` 回读 max_rpm=6、balance_refresh_minutes=30、keepalive_account_delay=3m、task_account_delay=15s、task_account_jitter=15s、checkin_on_add=false、checkin_spread=true、max_per_account=4、device_token_file_len=0、device_token_len=0、device_token_max_age=5m、device_platform=windows。
+- `/panel/api/device_token` 200：mode=none、source=none、ready=false。
+- 进程/健康：wb2api pid 10216（未重启），`7863/healthz` 503 total=4 healthy=0；`git status` 显示 PROGRESS.md 及与本批无关的 docs/reports 改动（未触碰无关文件）。
+
+### 状态与边界
+- 配置已落地热生效；无健康账号，未做真实账号在线回归；公告明确网关不能保证 100% 根治，后续若仍掉线优先排查出口 IP/并发/重登频率与账号风控，不建议短时间反复重登或盲目恢复外部共享令牌。
+- 本次停用外部令牌的恢复方法：将 `upstream.device_token_file` 恢复为备份中路径（令牌文件未被删除）；供票器任务未改。
+- 现已停用外部令牌、单号 rpm 限 6、单号活跃粘性会话上限 4（可能在高并发下触发 503/排队，必要时可按号调整 sticky_limit 或 max_rpm）。
+
+
+## 批次：2026-12-31 14:30 workbuddy2api 升级 yreidev v1.16.3-beta.1（12153 目录隔离 / 6004 冷却修复）
+
+### 结论与改动
+- 用户请求更新 modelbus 内 workbuddy2api 并按推荐配置配置，同时反馈近期使用一段时间就卡风控；GitHub release 核对：v1.16.2 之后无新正式版，最新为预发布 v1.16.3-beta.1（2026-12-30T13:04Z，commit 1a3bc368，prerelease）。v1.16.2..beta.1 共 5 个提交：9531a11c 热路径性能、043d8aa7 #53 目录刷新 12153 隔离与轮换、617cc24a #54/#55 模型限流按上游重置时间冷却与实时估算积分、5f9785ee 文档、1a3bc368 发布。向下兼容 1.16.2，无配置项变更（docs/configuration.md 保守预设与 config.example.json 与 1.16.2 一致），state.json 仅新增可选 `credits_frac`。
+- 采用官方 Windows amd64 预发布包：release zip `wb2api-panel-v1.16.3-beta.1-windows-amd64.zip` SHA256 `1eb906fd681159b9d30dd0a5297b4d91586bfed9cfefaccf787a03c143b4412b` 与 checksums.txt 一致；解压 wb2api.exe 31,927,808B SHA256 `9dceaccb1abb04cb52e090ef6416c182b84ed3844f8c3fa6ff673ca0b78454ec`，PE amd64 subsystem=3（console）。
+- 源码同步：本机 git fetch 因 TLS 握手失败（schannel / openssl 均报错，curl 与 API 下载可用），改用 GitHub tarball（codeload v1.16.3-beta.1）覆盖到新分支 `update/yreidev-v1.16.3-beta.1-20261231`（父 4e88870b），61 files changed +2116/-359，提交 `618d7ca2`（本地身份 SansK <SansK@MVenn-PC.local>，未 push）。
+- 备份（20261231-1428）：`wb2api.exe.bak-20261231-1428`（1.16.2 31,881,728B SHA256 `9FC8399D24D14DDE474CDE1E6313E710CFA374C8823A501B777EF91A1ACADA23`）、`config.json.bak-20261231-1428`（SHA256 `c79d47c70712e18c77dd9078dda3f00b8da8076b5b4628b8af0bc6296ca927ff`）、`data/state.json.bak-20261231-1428`（SHA256 `7673d7844d69414bd3124e9687698cdf8d60fed0d538ba914a1c265b7d84921e`）。
+- 推荐配置复核（未改任何配置项）：按 1.16.3-beta.1 的保守预设与公告第 2 条逐项回读生产 `/panel/api/config`：`pool.max_rpm=6`、`schedule.balance_refresh_minutes=30`、`schedule.keepalive_account_delay=3m`、`schedule.task_account_delay=15s`、`schedule.task_account_jitter=15s`、`schedule.checkin_on_add=false`、`schedule.checkin_spread=true`、`session_sticky.max_per_account=4`、`upstream.device_token_file=""`、`device_token=""`、`device_token_max_age=5m`、`device_platform=windows`；`/panel/api/device_token` 200 `mode=none source=none ready=false effective_platform=windows`。beta.1 无新推荐配置项，外部设备令牌继续停用。
+- 隔离验证：临时目录（生产 config 副本改 127.0.0.1:17865 + 空 auths + test key）启动：`/panel/` 200、`/healthz` 503 total=0、配置回读一致、stderr 无 schema 补齐/报错，验证后已停该实例。
+- 生产换版：替换 exe 时 wb2api 未被占用（zgate ondemand 空闲回收，zgate pid 18224 仍在 127.0.0.1:7871）；以 zgate `/v1/chat/completions` 未知模型 `cn:definitely-no-such-model` 触发按需拉起，wb2api pid 13464；`/panel/api/version` 返回 `{"version":"1.16.3-beta.1","update_channel":"stable","update_available":false,...}`；`/healthz` 503 `{"healthy":0,"realm_servable":{"cn":false,"global":false},"total":4}`（4 号仍全 disabled）；`/panel/api/overview` total=4/disabled=4、账号带 `credits_estimated`；启动日志 14:29:28 loaded 4 account(s)、无异常。未重启（由 zgate 拉起）。
+
+### 验收
+- 官方包校验：zip SHA256 与 checksums 一致；现役 exe SHA256 `9dceaccb...` 与解压一致，PE machine=0x8664 / subsystem=3。
+- 生产：`7863` panel 200、`/panel/api/version` version=1.16.3-beta.1、`/healthz` 503 total=4 healthy=0、配置与 device_token 回读符合保守预设；zgate `/health` 显示 workbuddy running（pid 13464）。
+- 仓库：`git status --short` 仅 `?? run.bat`、`?? stop-gateway.bat`（原有未跟踪）；`git log -1` 618d7ca2。
+- `git diff --check -- PROGRESS.md` exit 0。
+
+### 状态与边界
+- 已升级到预发布版并运行；无健康账号（4 号仍 disabled），未做真实账号在线回归，需在面板重新登录后再观察是否仍卡风控。beta.1 修复了目录刷新 12153 空刷、6004 限流冷却与积分估算，属于网关侧风控止损/隔离改进，不能保证 100% 根治上游风控；公告建议不短时间反复重登、不盲目恢复多号共用外部设备令牌（保持不注入）。
+- 回滚：`cp wb2api.exe.bak-20261231-1428 wb2api.exe`；配置/状态可从对应 `.bak-20261231-1428` 恢复；git 分支 `update/yreidev-v1.16.2-20261230`（4e88870b）保留。
+- 注意：环境变量 `HTTPS_PROXY` 指向本机代理 `http://127.0.0.1:9096`，隔离实例日志显示 wb2api 出站走该代理；若代理出口是机房/海外 IP，会显著提高上游风控概率，建议用户核对出口。
