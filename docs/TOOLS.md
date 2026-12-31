@@ -89,7 +89,7 @@
 | 统一模式（默认） | 不带 `--separate` | WorkBuddy 模型并进 OpenCode 的三组，三组的 `baseUrl` 指向统一入口 `gateways/zgate`（`127.0.0.1:7871`） |
 | 分离模式 | `--separate` | 重建四个独立的 `workbuddy-*` provider（免代 / 低代 / 高代 / 备用），`baseUrl` 直指网关 |
 
-统一入口按 alias map 分流：统一名（如 `Qwen-3.8-Max` / `HY4`）解析成跨渠道 `chain` 逐跳回落，legacy 键映射到对应统一名；`chain` 覆盖 4 个 upstreams（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）。
+统一入口按 alias map 分流：统一名（如 `DeepSeek-4.1-Flash` / `HY4`）解析成跨渠道 `chain` 逐跳回落，legacy 键映射到对应统一名；`chain` 覆盖 4 个 upstreams（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）。
 它由 `gateways/zgate` 常驻提供（登录自启，见
 [MAINTENANCE.md](MAINTENANCE.md) §8），健康检查 `GET http://127.0.0.1:7871/health`（4 个渠道段 + `children` / `alias` / `cooling` / `uptime_s`）。
 
@@ -98,10 +98,10 @@
 统一入口按 `zgate.json` 配 4 个 upstreams（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）；自启父链、换版与回滚正本在 `tools/zgate-lifecycle/`，见 [ZGATE-LIFECYCLE.md](ZGATE-LIFECYCLE.md)。
 
 **当前生效清单单一真值**：`tools/zgate-lifecycle/current-models.ps1` 读 alias map + `zgate.json` 写出
-`%LOCALAPPDATA%/ModelBus/current-models.json`（11 统一名 + 46 legacy 键 + 4 upstreams + 2 children；2026-12-26 实测）；
+`%LOCALAPPDATA%/ModelBus/current-models.json`（6 统一名 + 36 legacy 键 + 4 upstreams + 2 children；2026-12-31 实测）；
 `install-sync-schedule.ps1` 只读核对 `\ModelBus 模型同步` 每日 12:00 触发器（不注册新任务）。
 `GET /v1/models` 与 `GET /models` 走 zgate 的 alias 命名空间聚合 handler（统一名优先 + legacy 去重，
-`owned_by=zgate`；`?scope=canonical|legacy|all` 分档，缺省只给 11 条统一名（2026-12-26 实测），口径见 [ROUTING-POLICY.md](ROUTING-POLICY.md) §6），不再逐字节等于 OC 单家 catalog 透传；OC 独有裸 id 仍由 `routeFallback` 默认分支直穿 OC 兜底。
+`owned_by=zgate`；`?scope=canonical|legacy|all` 分档，缺省只给 6 条统一名（2026-12-31 实测），口径见 [ROUTING-POLICY.md](ROUTING-POLICY.md) §6），不再逐字节等于 OC 单家 catalog 透传；OC 独有裸 id 仍由 `routeFallback` 默认分支直穿 OC 兜底。
 
 **Qoder 经过统一路由**：模型 id 带 `qoder:` 前缀，7871 剥掉前缀后转给
 `127.0.0.1:8790`；兼容投影侧没有独立 `qoder` provider。模型矩阵见

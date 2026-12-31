@@ -154,10 +154,10 @@ OC（OpenCode Go）订阅暂停续费。最初按主渠道 `OC` 藏了 18 个纯
 python tools/model_visibility.py hide --channel OC --reason "OC 订阅暂停续费（2026-11-17），先藏起来不删"
 ```
 
-结果（2026-11-18 快照）：DSH 投影从 3 组 29 个型号降到 3 组 11 个（主力 2 / 免费 2 / 省钱 7）；2026-12-26 现读为 11 个别名 / providerModelRules 11 条（主力 1 / 免费 2 / 省钱 8），以现读为准，`DeepSeek-4.1-Flash-OC` 一并消失。
-保留的都是主渠道为 WB / QW / QD 的型号：`DeepSeek-4.1-Flash`（WB→QW）、
-`HY4.1-Flash-Free` / `HY4.1-Flash` / `GLM-5.3-Flash` / `MiniMax-M3.1-Flash` / `Space-Bunny`（WB）、
-`Qwen-3.8-Max`（QW→QD）/ `Qwen-3.8-Flash`（QW）/ `DeepSeek-4-Pro` / `DeepSeek-4-Flash`（QD）。
+结果（2026-11-18 快照）：DSH 投影从 3 组 29 个型号降到 3 组 11 个（主力 2 / 免费 2 / 省钱 7）；2026-12-31 现读为 6 个别名 / providerModelRules 6 条（主力 1 / 免费 1 / 省钱 4），以现读为准，`DeepSeek-4.1-Flash-OC` 一并消失。
+保留的都是主渠道为 WB / QW 的型号：`DeepSeek-4.1-Flash`（WB→QW）、
+`HY4.1-Flash` / `HY4` / `GLM-5.3-Flash` / `MiniMax-M3.1-Flash` / `Space-Bunny`（WB）。
+2026-11-18 当时另有 `HY4.1-Flash-Free`、`Qwen-3.8-Max`（QW→QD）/ `Qwen-3.8-Flash`（QW）/ `DeepSeek-4-Pro` / `DeepSeek-4-Flash`（QD）——均已在 12-30 前的每日同步移出或下线（2026-12-31 实测无 QD 跳、无 QW 单跳）。
 
 恢复：
 

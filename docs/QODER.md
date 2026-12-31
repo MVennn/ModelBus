@@ -87,12 +87,15 @@ Qoder 现在由 `gateways/zgate` 以 **`ondemand` + 窗口** 托管（见 [MAINT
 
 `--separate` 才写独立的 `qoder` provider（旧模式，bare model id）。
 
-> **2026-12-21 用户口径（现行收录范围）**：Qoder 只收录**免费权益（`is_free`）/ 0 价**
-> 与 **DeepSeek 系**（`qoder_sync.in_scope` 与 `model_alias.qd_included` 同口径，两处一起改）。
-> 当时 hub 的 `/v1/models` 有 CN 15 条、INTL 19 条全部 `enabled=false`（上游 403 code 112，
-> 需购买套餐）—— 范围内的是 `Qwen3.8-Max`（`is_free=true`）与 `DeepSeek-V4-Pro` / `DeepSeek-Flash`；
-> `GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`Qwen3.8-Flash` 等不再经 Qoder 收录（别名表里它们的 QD 跳已撤）。
-> DeepSeek 两款已被 QD 收录（`DeepSeek-4-Pro` → `QD:DeepSeek-V4-Pro:chat`、`DeepSeek-4-Flash` → `QD:DeepSeek-Flash:chat`，各 1 跳；2026-12-26 实测）。
+> **2026-12-28 用户口径（现行收录范围）**：Qoder 只收录**免费权益（`is_free`）/ 0 价**
+> （`qoder_sync.in_scope` 与 `model_alias.qd_included` 同口径，两处一起改；
+> `QODER_DEEPSEEK_HINTS=()` / `QD_DEEPSEEK_HINTS=()`，不再按 DeepSeek 系放行付费型号；
+> 见 `providers/qoder/qoder_sync.py:164-178`、`tools/model_alias.py:1940-1968`）。
+> 历史口径（2026-12-21）：当时收「免费权益/0 价 + DeepSeek 系」，范围内 `Qwen3.8-Max`（`is_free=true`）
+> 与 `DeepSeek-V4-Pro` / `DeepSeek-Flash`；2026-12-26 实测后两者已被 QD 收录（`DeepSeek-4-Pro` →
+> `QD:DeepSeek-V4-Pro:chat`、`DeepSeek-4-Flash` → `QD:DeepSeek-Flash:chat`，各 1 跳）。
+> 现网（2026-12-31 实测）：别名表 6 条里 QD 0 跳——`Qwen3.8-Max` 随 2026-12-30 12:00 每日同步移出，
+> DeepSeek-4-Pro / DeepSeek-4-Flash 已下线，QD 当前无模型入表（qoder 子进程 ondemand，停止态）。
 
 > **时效（2026-11-07 00:00 复核）**：下表是 2026-10-23 的快照。当前 `/v1/models` 已
 > 返回 12 条，分组也早从四组并成三组（主力 / 免费 / 省钱）。现役状态一律以

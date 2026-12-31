@@ -501,7 +501,7 @@ python providers/qoder/qoder_sync.py --probe-file providers/qoder/qoder_probe.js
 网关：`https://maas.qianwenaiapi.com/apps/anthropic`，**只有 Anthropic Messages**
 （`/v1/messages`），`x-api-key` + `anthropic-version: 2023-06-01`；`/v1/models` 与
 OpenAI 兼容路径都是 404。所以它走 zgate 的协议桥，模型 id 加 `qwen:` 前缀并入免费组。
-完整操作与筛选过程见 [QWEN.md](QWEN.md)。
+完整操作与筛选过程见 [QWEN.md](QWEN.md)。（2026-12-31 实测：QW 侧两条 Qwen 型号已移除，QW 当前只作 `DeepSeek-4.1-Flash` 的链尾跳 `WB → QW`，无 Qwen 别名。）
 
 | 项 | 值（2026-10-28） |
 |---|---|
@@ -510,7 +510,7 @@ OpenAI 兼容路径都是 404。所以它走 zgate 的协议桥，模型 id 加 
 | 免费额度 | 每模型 1M tokens，统一 2026-12-15 到期，**用完即停已开** |
 | 控制台 | 506 条 → 294 条 token 计量 → 209 个可对话 → 118 家族 → **14 个收录** |
 | 积分 | 窗口内 0（`QW_CREDIT_UNTIL` = 2027-10-28），窗口外缺价自动剔除 |
-| 思考参数 | 桥已翻译 `reasoning_effort` → thinking 档位（`bridge.go:864-889`）；现网 Qwen 两条有 disabled/low/medium/xhigh 与 map（见 [QWEN.md](QWEN.md) §7.2） |
+| 思考参数 | 桥已翻译 `reasoning_effort` → thinking 档位（`bridge.go:864-889`）；2026-10-28 当时 Qwen 两条有 disabled/low/medium/xhigh 与 map（见 [QWEN.md](QWEN.md) §7.2）；2026-12-31 实测现网 6 条 providerModelRules 已无 Qwen 型号 |
 | 发现的反例 | `qwen3-max` / `qwen3-coder-plus` / `qwq-plus` 控制台有额度但 API `Model not exist.` |
 
 **与前三例的关键差异**：目录不可自助拉取（要导控制台）、协议必须桥、
@@ -598,7 +598,7 @@ high 抬到 max，等于改费用与首字延迟，不能当成排版问题。
 | WB | `/panel/api/models` 的 `supported_efforts` | `workbuddy_sync.py` `build_model_rule()` | `can_disable_thinking=true` 才补 |
 | QD | `/v1/models` 的 `reasoning_efforts` | `qoder_sync.py` `model_rule_config()` | 目录没这字段，不补 |
 | OC | `/models` 的 `capabilities.reasoning.effort` | `go_model_sync.py` `add_model()` | 目录没这字段，不补 |
-| QW | 目录里没有档位字段 | —— | 桥已翻译 `reasoning_effort`（[QWEN.md](QWEN.md) §7.2）；现网 Qwen 两条有 disabled/low/medium/xhigh 档位 |
+| QW | 目录里没有档位字段 | —— | 桥已翻译 `reasoning_effort`（[QWEN.md](QWEN.md) §7.2）；2026-12-31 实测现网 6 条 providerModelRules 已无 Qwen 型号 |
 
 OC 有个特例：四字段原生 body 被拒的型号（`needs_no_thinking`）如果是 chat 协议且不在
 `EFFORT_UNSUPPORTED`（muse 系，带 `reasoning_effort` 直接报错），改写成

@@ -10,7 +10,7 @@
 | `topic-capability-fields.md` | 结论卡 | `contextWindow` / `maxOutputTokens` / `optionSpecs` / `reasoningEffort` 的来源与缺口 |
 | `topic-debrand-scope.md` | 结论卡 | 去 ZCode 化的契约层边界、可动面、普查数字 |
 | `topic-sync-ops.md` | 结论卡 | 自动收录链、三次探活验收、仓库级盘点数字 |
-| `go-model-sync-20261113-120007.md` | 快照 | 当前 `evidence/go-model-sync-*.md` 留存 30 份（2026-11-13 ~ 2026-12-25）；历史各版按 `docs/MAINTENANCE.md` §3 保留策略留存 |
+| `go-model-sync-20261113-120007.md` | 快照 | 当前 `evidence/go-model-sync-*.md` 留存 32 份（2026-11-13 ~ 2026-12-31；git 已跟踪 30 份，另 2 份 12-30 / 12-31 为每日同步任务当日产物、尚未入库；2026-12-31 实测）；历史各版按 `docs/MAINTENANCE.md` §3 保留策略留存 |
 | `PROGRESS.workbuddy.md` | 台账 | WorkBuddy 接入线历史台账，[docs/DOC-RULES.md](../docs/DOC-RULES.md) §2 定为**只读** |
 | `wb_panel_models.json` | 数据 | 网关模型目录快照，`docs/MAINTENANCE.md` §3 定为随仓库分发 |
 | `gemini-prod-probe.json` | 数据 | Gemini 生产探测返回样例（357 B） |
@@ -96,7 +96,7 @@
 | agent-dsh-order.md | 快照 | 2026-11-05 22:29 DSH 模型下拉生效顺序只读盘点 | topic-routing-runtime.md §3 |
 | agent-dsh-sync-hardening.md | 快照 | `.codegraph/` 存在但 `codegraph_status` 报 `unable to open database file`，当轮退回 grep | topic-routing-runtime.md §3 |
 | DSH-REVIEW-SUMMARY-2026-11-11.md | 汇总 | 7 路审查汇总（过程汇总，结论已进各主题卡） | 各主题卡 |
-| go-model-sync-20261106-120006.md<br>go-model-sync-20261106-232822.md<br>go-model-sync-20261109-120007.md<br>go-model-sync-20261110-120007.md<br>go-model-sync-20261111-120008.md<br>go-model-sync-20261111-133607.md<br>go-model-sync-20261112-120012.md | 快照 | 同一脚本的 7 份历史收录决策报告（实时 /models 30、Go 文档 31、定价 32、全量 93、已过弃用 21、控制台 32、已配置 18、待评估 24） | 上述 7 份旧快照已清理；当前 `evidence/go-model-sync-*.md` 留存 30 份（2026-11-13 ~ 2026-12-25，见本文件 `:13` 与 docs/MAINTENANCE.md §3） |
+| go-model-sync-20261106-120006.md<br>go-model-sync-20261106-232822.md<br>go-model-sync-20261109-120007.md<br>go-model-sync-20261110-120007.md<br>go-model-sync-20261111-120008.md<br>go-model-sync-20261111-133607.md<br>go-model-sync-20261112-120012.md | 快照 | 同一脚本的 7 份历史收录决策报告（实时 /models 30、Go 文档 31、定价 32、全量 93、已过弃用 21、控制台 32、已配置 18、待评估 24） | 上述 7 份旧快照已清理；当前 `evidence/go-model-sync-*.md` 留存 32 份（2026-11-13 ~ 2026-12-31，见本文件 `:13` 与 docs/MAINTENANCE.md §3） |
 
 ### 提速排查（2026-11-14/15，一次性分片，正文已删）
 

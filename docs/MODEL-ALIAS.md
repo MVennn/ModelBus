@@ -37,7 +37,7 @@ alias map **不含凭据**；上游 key 仍由路由按渠道从 `provider_confi
 <型号>
 ```
 
-例：`DeepSeek-4.1-Flash`、`GLM-5.3-Flash`、`Qwen-3.8-Max`、`Claude-Haiku-5.5`。
+例：`DeepSeek-4.1-Flash`、`GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`Space-Bunny`（2026-12-31 现役）。
 
 - **不再带渠道**（原 `W/` `O/` `Q/`）**和积分**（原 `/0.03/`）。
 - 版本号保留点号（`4.1` / `3.8` / `2.6` / `5.3`），`Flash` 与 `Preview` 写全
@@ -276,9 +276,11 @@ DeepSeek-4.1-Flash 1. WB cn → 2. QW 直连
 > （`model_alias.qd_included` / `qoder_sync.in_scope`，`QD_DEEPSEEK_HINTS` /
 > `QODER_DEEPSEEK_HINTS` 置空）。`Qwen3.8-Flash`
 > 的 `is_free` 现为 false、免费窗口已关，`LOW_ORDER` 的 `chat:qoder:Qwen3.8-Flash`
-> 已删、QD 跳撤掉，链只剩 QW 首跳（0.0）→ 落免费组。新口径下 Qoder 在别名表里只剩
+> 已删、QD 跳撤掉，链只剩 QW 首跳（0.0）→ 落免费组。12-28 当时 Qoder 在别名表里只剩
 > `Qwen3.8-Max`（免费权益）的 QD 跳；Qoder 的 DeepSeek 两款（`DeepSeek-V4-Pro`、
-> `DeepSeek-Flash`）已进白名单，探活通过后才显示（当前账号 disabled，暂未收录）。
+> `DeepSeek-Flash`）已进白名单，探活通过后才显示（账号 disabled，未收录）。
+> **2026-12-31 实测**：2026-12-30 12:00 每日同步后别名表 6 条里已无 QD 跳
+> （`Qwen3.8-Max` 与 `DeepSeek-4-Pro` / `DeepSeek-4-Flash` 一同移出，qoder 子进程 ondemand 停止态）。
 > 下面是 2026-11-06/19 的历史实测；末段「回退」保留作历史，现行口径见上。
 
 > **时效（2026-11-06 23:59 复核）**：免费窗口已经关闭。`/v1/models` 从
@@ -328,7 +330,7 @@ QD 按峰谷计价（×`QD_FACTOR` 0.86）：夜里 valley 0.04 → 0.03，白�
 回退：删掉 `LOW_ORDER` 里的 `chat:qoder:Qwen3.8-Flash` 与两个 `MERGE_*` 常量里的
 `qwen3.8-flash`，再跑一次 `--apply`。
 
-### 3.4 聚合度实测（2026-11-17 历史快照，29 个别名；2026-12-26 现读 11 个别名 / 13 跳 / 0 处重复）
+### 3.4 聚合度实测（2026-11-17 历史快照，29 个别名；2026-12-31 现读 6 个别名 / 7 跳 / 0 处重复）
 
 口径：一个别名 = 一条链；聚合度 = 链上**去重后**的端点（`channel` + `base` + `upstream` 三元组），
 同端点写两遍不算备份。
@@ -339,12 +341,12 @@ QD 按峰谷计价（×`QD_FACTOR` 0.86）：夜里 valley 0.04 → 0.03，白�
 | 2 | 3 | `DeepSeek-4.1-Flash`（WB→QW）、`HY4-Flash-Free`（WB→OC）、`Qwen-3.8-Flash`（QD→OC） |
 | 1 | 24 | 其余 |
 
-链上共 49 跳、去重 36 跳（历史值；2026-12-26 现读 13 跳且已全去重）：**13 处是同一 (base, upstream, price) 写两遍**，不提供额外可用性
+链上共 49 跳、去重 36 跳（历史值；2026-12-31 现读 7 跳、0 处重复）：**13 处是同一 (base, upstream, price) 写两遍**，不提供额外可用性
 （失败时还会在同一端点再试一次），属于白试。涉及 `GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`
 `HY4-Flash-Free`、`Qwen-3.8-Flash` 各 1 跳，以及 9 个 OC 单渠道模型的 `OC>OC`。`
 生成时对 chain 按三元组去重一次即可。
 
-端点分布（2026-11-17 历史值；2026-12-26 现读链上 WB 7 / QW 3 / QD 3，OC 与本地 relay 8789 均 0 跳——OC 渠道 2026-11-18 整渠道关闭）：WB `127.0.0.1:7863` 7 处、OC 直连 `opencode.ai/zen/go` 26 处、OC 本地 relay `127.0.0.1:8789` 9 处、`
+端点分布（2026-11-17 历史值；2026-12-31 现读链上 WB 6 / QW 1 / QD 0，OC 与本地 relay 8789 均 0 跳——OC 渠道 2026-11-18 整渠道关闭）：WB `127.0.0.1:7863` 7 处、OC 直连 `opencode.ai/zen/go` 26 处、OC 本地 relay `127.0.0.1:8789` 9 处、`
 QD `127.0.0.1:8790` 4 处、QW 1 处（GM 线路已移除）。
 
 **9 个模型只挂本地 relay**（`big-pickle`、`DeepSeek-4.1-Flash-Free`、`flint-40b`、`GLM-5.3-Flash-Free`、`
@@ -352,7 +354,7 @@ QD `127.0.0.1:8790` 4 处、QW 1 处（GM 线路已移除）。
 —— relay 一停它们整条不可达。2026-11-17 停 relay 后这 9 个已同时进隐藏名单
 （见 [MODEL-VISIBILITY.md](MODEL-VISIBILITY.md)）。
 
-**4 个可见模型没有回落**（`HY4`、`HY4-Flash`、`Qwen-3.8-Max`、`Space-Bunny`），
+**5 个可见模型没有回落**（`HY4.1-Flash`、`HY4`、`GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`Space-Bunny`；2026-12-31 实测，仅 `DeepSeek-4.1-Flash` 有 WB→QW 两跳），
 渠道挂了就是直接失败；要冗余得在 alias map 里补跳，不是在 zgate 里加重试。
 ---
 
@@ -377,8 +379,11 @@ token 里 86% 是 `DeepSeek-4.1-Flash` 一个模型，高耗组 16 条全部零�
 > CP 主力档随反代整体下架。`HY4`（`cn:hy4std` 0.29）与 `Qwen-3.8-Max`
 > （`qoder:Qwen3.8-Max` 0.43）已下沉省钱组（`LOW_ORDER:223`）。竞技榜候选由
 > `MAIN_UPSTREAM_HINTS = ("deepseek",)` 过滤，`MiMo-2.6-Flash` /
-> `Space-Bunny` 不再回灌主力。省钱组现行 **8 条**，`MiMo-2.6-Pro` 随价格源为
+> `Space-Bunny` 不再回灌主力。2026-11-10 当时省钱组 **8 条**，`MiMo-2.6-Pro` 随价格源为
 > **0.19**（`OC_PRICES:381`），不是上表的 0.13；上表「当前 8 条」同为旧快照。
+> **2026-12-31 实测**：可见别名 6 条 = 主力 1（`DeepSeek-4.1-Flash`）/ 免费 1（`HY4.1-Flash`，
+> 12-30 起 price 0）/ 省钱 4（`HY4`、`GLM-5.3-Flash`、`MiniMax-M3.1-Flash`、`Space-Bunny`）；
+> `Qwen-3.8-Max` 与 `Qwen-3.8-Flash` 已不在别名表，`HY4` 下沉省钱组仍成立。
 > 分组真值以 `python tools/model_alias.py --check --arena` 输出与
 > `%LOCALAPPDATA%/ModelBus/current-models.json` 为准。§4.2 的「分数 ≥ DeepSeek
 > 基准 95% + 积分 ≤ 0.11」是榜单候选筛选（`tools/arena_leaderboard.py`），与
@@ -492,7 +497,9 @@ python tools/model_alias.py --no-arena --apply        # 回到纯人工主力（
   回给客户端，不会留下一个挂起的空流。
 - **空闲看门狗**：上游连上后连续 30 秒没有任何字节，桥接器主动断开并返回
   `504 upstream_timeout`（`DefaultIdle`）。没有它，静默的聚合端点会一直等到
-  120 秒总超时，用户端就是「两分钟没响应」。
+  总超时；`DefaultTimeout` 120 秒只兜底仍走它的调用——router 三处 `bridge.Forward`
+  已传 `Timeout: -1`（2026-12-27 起；`router.go` 约 917-925 / 988-996 / 1990-2003），
+  总时长由客户端 ctx 与 `chainBudgetSec: -1` 兜底（见 ROUTING-POLICY.md §2 末尾注，第 58 行）。
 - **429 处理**：先就地退避 700ms 重试同一跳一次；仍 429 才短冷却 45 秒；
   桥接上游静默超时冷却 5 分钟；模型不存在 / 额度耗尽等死跳仍冷却 30 分钟。
 - 链路里的桥接跳失败（5xx / 429 / 503）会自动换下一跳。
@@ -569,7 +576,7 @@ python tools/model_alias.py --check --arena --scores \
 
 ### 8.1 链序第一维：`CHANNEL_RANK`（`TAIL_HOPS` 已退役）
 
-链序按以下键排序（现行，`tools/model_alias.py` 的 `family_entries()`）：`QW_FIRST_MODELS` 特例抢排最前 → 渠道 rank → 折算价升序 → GB/CN 前缀 → 同 rank 渠道先后 → upstream 字符串。早期曾有「跳级优先级」一维，已随旧 Gemini-AIS 组于 2026-11-17 删除（见下方历史项）；渠道 rank 现值：
+链序按以下键排序（现行，`tools/model_alias.py` 的 `family_entries()`）：`QW_FIRST_MODELS` 特例抢排最前（**2026-12-28 已置空停用**，`tools/model_alias.py:309-311` 为 `set()`，`family_entries()` 仍先查它、现无实际影响）→ 渠道 rank → 折算价升序 → GB/CN 前缀 → 同 rank 渠道先后 → upstream 字符串。早期曾有「跳级优先级」一维，已随旧 Gemini-AIS 组于 2026-11-17 删除（见下方历史项）；渠道 rank 现值：
 
 | rank | 渠道 | 语义 |
 |---|---|---|
@@ -580,7 +587,7 @@ python tools/model_alias.py --check --arena --scores \
 
 > **历史（已退役，勿按现值读）**：`HOP_PRIORITY` / `HOP_PRIORITY_DEFAULT=99` 原是第二维，只服务「同价多跳」——GM 的 7 个 Gemini Flash 档同价，靠 (价格, upstream 字符串) 排会把 `3.5` 排到 `3.8` 前面，于是把「新一代先试」写成显式数字表（0…6），表外取 99。这组跳随旧 Gemini-AIS 组在 2026-11-17 一并删除（提交 c8dbbd8），`tools/model_alias.py` 已无这两个常量，现行同价排序直接落到 `price → upstream`。历史台账（`PROGRESS.md` / `CHANGELOG.md`）里的 `HOP_PRIORITY` 一律按「已退役机制」读，不要据此改现行链序。
 
-**唯一例外：`QW_FIRST_MODELS`（2026-11-19 加）**。`{"qwen3.8-max", "qwen3.8-flash"}` 两条型号的 QW 跳抢排链首，其余仍守上表。原因是 QD 只在 `08:58-09:15 / 20:58-21:15 / 21:58-22:15` 三个窗口内真能回包，窗口外一律 403 `10605 isQueued` 排队 90 s 起；等它期间 zgate 已给客户端交了 200 的空正文（`out=0`），QW 兜底根本轮不到。QW 是每模型 1M tokens 试用池（边际单价 0）且秒回，故改 QW 链首、QD 次跳。实测：改前 100–120 s 空白，改后 2.6 s / 3.4 s 正常回正文。守门用例 `tests/test_model_alias_qd_free.py::test_qw_leads_and_qd_follows`。
+**唯一例外：`QW_FIRST_MODELS`（2026-11-19 加；2026-12-28 已停用，以下为历史机制）**。2026-12-28 起 `QW_FIRST_MODELS: set[str] = set()`（`tools/model_alias.py:309-311`，两条 Qwen 型号已从 QW 移除），2026-12-31 实测无别名走 QW 链首特例。当时 `{"qwen3.8-max", "qwen3.8-flash"}` 两条型号的 QW 跳抢排链首，其余仍守上表。原因是 QD 只在 `08:58-09:15 / 20:58-21:15 / 21:58-22:15` 三个窗口内真能回包，窗口外一律 403 `10605 isQueued` 排队 90 s 起；等它期间 zgate 已给客户端交了 200 的空正文（`out=0`），QW 兜底根本轮不到。QW 是每模型 1M tokens 试用池（边际单价 0）且秒回，故改 QW 链首、QD 次跳。实测：改前 100–120 s 空白，改后 2.6 s / 3.4 s 正常回正文。守门用例 `tests/test_model_alias_qd_free.py::test_qw_leads_and_qd_follows`。
 
 `TAIL_HOPS` 常量已从 `tools/model_alias.py` 删除，被 `CHANNEL_RANK` 取代（散落在旧记忆与历史台账里的 `TAIL_HOPS` 一律按 rank 2/3 读）。
 
@@ -595,7 +602,7 @@ python tools/model_alias.py --check --arena --scores \
 | 56 | WB 面板对话目录条目（cn 22 + global 34）；网关未重启时只有 34 个 global | `/panel/api/models` |
 | 72 | 历史 id → 现值 id 的映射条数（legacy 命名空间） | `model-alias-map.json` `legacy` |
 
-现网真值（2026-12-26 实测）：canonical 11 / legacy 46；catalog_total 随上游目录浮动，以 `/v1/models?scope=` 现读为准。
+现网真值（2026-12-31 实测）：canonical 6 / legacy 36（`scope=all` 42）；catalog_total 42，随上游目录浮动，以 `/v1/models?scope=` 现读为准。
 
 `canonical` / `legacy` 分段与 91 = 19 + 72 在 [ROUTING-POLICY.md](ROUTING-POLICY.md) §scope 表已有，本节只补「四数并列 + 42 跳 + 56 面板」的对照与判据（四数实测 2026-11-13，56 面板为 2026-11-11 面板口径，会随上游目录漂）。
 

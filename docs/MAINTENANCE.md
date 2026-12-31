@@ -280,7 +280,7 @@ python -c "import json,os; json.load(open(os.path.expanduser('~/.zcode/v2/provid
 ## 8. 网关生命周期（zgate）
 
 2026-10-23 起，4 个 upstream（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除）由**一个进程**托管：`gateways/zgate`（Go，约 19 MB）。
-它监听 `127.0.0.1:7871`，按 alias map 把统一命名与 legacy 键的请求分流（以 tools/model_alias.py 现读为准；2026-12-26 `/v1/models` 现读 canonical=11 / legacy=46 / catalog_total=57；以现读为准（数值随隐藏名单变，勿写死当契约））到 4 条上游（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除），
+它监听 `127.0.0.1:7871`，按 alias map 把统一命名与 legacy 键的请求分流（以 tools/model_alias.py 现读为准；2026-12-31 `/v1/models` 现读 canonical=6 / legacy=36 / catalog_total=42；以现读为准（数值随隐藏名单变，勿写死当契约））到 4 条上游（OC / WB / QD / QW；GM / HJ 已于 2026-12-21 移除），
 并按策略拉起 / 回收 2 个本地子进程（workbuddy 7863 / qoder 8790）：
 
 | 上游 | 端口 | 谁在跑 | 策略 |

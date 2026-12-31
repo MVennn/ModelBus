@@ -2,9 +2,10 @@
 
 > **一句话**：千问平台是**只提供 Anthropic Messages 协议**的直连上游，经 `zgate`
 > 协议桥接入。2026-12-28 起按三渠道分工收敛：**QW 只留 DeepSeek 模型**
-> （现役 `DeepSeek-4.1-Flash` 主力链尾跳 `WB → QW`），QD 只留免费权益/0 价
-> （`Qwen3.8-Max` 走 `QD:Qwen3.8-Max`，归省钱档），WB 是主力；QW 侧两条 Qwen
-> 型号（`Qwen-3.8-Flash` / `Qwen-3.8-Max`）已移除，`Qwen-3.8-Flash` 显式隐藏。
+> （现役 `DeepSeek-4.1-Flash` 主力链尾跳 `WB → QW`），QD 只留免费权益/0 价，
+> WB 是主力；QW 侧两条 Qwen 型号（`Qwen-3.8-Flash` / `Qwen-3.8-Max`）已移除，
+> `Qwen-3.8-Flash` 显式隐藏；2026-12-30 12:00 每日同步后别名表只剩 6 条
+> （WB 6 跳 + QW 1 跳，QD 0 跳，`Qwen-3.8-Max` 也已不在表里，2026-12-31 实测）。
 >
 > **状态：已接入（2026-10-28）。** 本篇是接入正本；通用方法见
 > [MODEL-PROVIDERS.md](MODEL-PROVIDERS.md) §0，命名与链路规则见 [MODEL-ALIAS.md](MODEL-ALIAS.md)。
@@ -220,7 +221,8 @@ DeepSeek-4.1-Flash
   `MAIN_ORDER` / `LOW_ORDER` / `MERGE_FREE_GB` / `MERGE_ACROSS_PROTOCOL` 中两条 Qwen 已撤出，
   `QW_FIRST_MODELS` 置空。
 - `model-hidden.json` 中 `Qwen-3.8-Flash` 显式隐藏（防旧 `full_chain` 带 OC 跳复现）；
-  `Qwen-3.8-Max` 不隐藏，按 QD 免费权益走 `QD:Qwen3.8-Max`（省钱档）。
+  `Qwen-3.8-Max` 曾按 QD 免费权益走 `QD:Qwen3.8-Max`（省钱档），2026-12-30 12:00 每日同步后
+  已从别名表移除、当前无别名（2026-12-31 实测 6 个别名里无 Qwen、无 QD 跳）。
 - 现役 QW 仅 `DeepSeek-4.1-Flash` 的尾跳（§4.6.1）；QD 只留 free（`is_free` / 0 价），
   WB 承载其余主力/省钱型号。
 
@@ -321,9 +323,13 @@ on a paid basis, please add funds or disable the \"use free tier only\" mode ...
 ### 7.2 思考档位（2026-12-26 更新）
 
 协议桥已把 `reasoning_effort` 翻成 QW 的 `thinking` 对象 / `budget_tokens`
-（`gateways/zgate/internal/bridge/bridge.go:864-889`）。现网 `providerModelRules` 里
+（`gateways/zgate/internal/bridge/bridge.go:864-889`）。2026-12-26 当时现网 `providerModelRules` 里
 Qwen-3.8-Flash / Qwen-3.8-Max 均有 `reasoningLevel.values = disabled,low,medium,xhigh`
 与 `reasoningLevel.map`；`optionSpecs.reasoningLevel.map = "{}"` 不再是必需项。
+2026-12-31 实测现网 6 条 `providerModelRules`（3 providers）已无 Qwen 型号，思考档位写在
+`config.optionSpecs.reasoningLevel.values`（如 DeepSeek-4.1-Flash=disabled/low/high/max，
+GLM-5.3-Flash=low/high/max，HY4/HY4.1-Flash=high）；桥的 `reasoning_effort → thinking` 映射保留，
+待 QW 再接 Qwen 型号时生效。
 旧口径（桥不转发思考字段 → 始终按上游默认思考）作废。
 
 ### 7.3 额度耗尽 = 那条请求直接失败

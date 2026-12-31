@@ -228,14 +228,16 @@ MAIN_UPSTREAM_HINTS = ("deepseek",)
 # 各行尾注释说明「为什么这家留这个型号」：
 LOW_ORDER = [
     # 旗舰先行（用户 2026-11-09 从主力下沉，价格 >LOW_MAX 故必须留在名单里）；
-    # 同厂商仍受 VENDOR_QUOTA=2 约束：HY 为 hy4std + hy4flash，QW 为 Max + 一条 Flash。
+    # 同厂商仍受 VENDOR_QUOTA=2 约束：HY 为 hy4std + hy4flash；QW 不再占省钱组名额
+    # （2026-12-28 起 QW 只留 DeepSeek 尾跳，两条 Qwen 已从白名单撤出）。
     "chat:cn:hy4std",                # 腾讯：旗舰（0.29，原主力第一位）
     # 2026-12-28 口径：QW 渠道只留 DeepSeek 系（现役 qwen:deepseek-v4.1-flash
     # 已由 MERGE_ACROSS_PROTOCOL 并进主力 DeepSeek-4.1-Flash 链尾），
     # 两条 Qwen 旗舰/轻量从白名单撤出，不再从价格源补入。
-    # 2026-12-21 用户口径：Qoder 只收录免费权益（is_free）/ 0 价型号与 DeepSeek 系。
-    # Qwen3.8-Flash 免费窗口已关（is_free=false），原 "chat:qoder:Qwen3.8-Flash" 撤掉；
-    # Qoder 的 DeepSeek 两款（is_free=false，按型号名命中 DeepSeek 系）收录：
+    # 2026-12-28 用户口径（现行）：Qoder 只收录免费权益（is_free）/ 0 价型号，
+    # QODER_DEEPSEEK_HINTS=() 与 QD_DEEPSEEK_HINTS=() 置空，不再按 DeepSeek 系放行付费款。
+    # 下面两条是 2026-12-21 的历史白名单项：现网 is_free=false，会被 qd_included()
+    # 过滤、不再进组，保留只为对照历史（2026-12-31 实测 QD 0 跳）。
     "chat:qoder:DeepSeek-V4-Pro",
     "chat:qoder:DeepSeek-Flash",
     "chat:cn:glm-5.3-flash",         # 智谱：工具调用稳（AA 993）
@@ -2038,8 +2040,8 @@ def family_entries(items: list[dict], wb: dict, qd: dict, slot: str) -> list[dic
             # 两段并列逻辑已并入这张表，行为等价性见 CHANNEL_RANK 的注释。
             # 其后按价格、GB/CN 前缀、渠道、名称稳定排序。
             group = sorted(group, key=lambda h: (
-                # 白名单型号的链首特例（见 QW_FIRST_MODELS）：命中即抢排最前，
-                # 其余仍走 CHANNEL_RANK 的 WB → OC/QD → QW 消费顺序。
+                # 白名单型号的链首特例（见 QW_FIRST_MODELS）：命中即抢排最前；
+                # 2026-12-28 起该集合为空、此键恒为 1，仍走 CHANNEL_RANK 的 WB → OC/QD → QW 消费顺序。
                 0 if (
                     h["channel"] == "QW"
                     and _bare(str(h.get("base_model") or "")).lower() in QW_FIRST_MODELS
